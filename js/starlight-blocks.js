@@ -300,7 +300,7 @@ function start(lesson = !record.learned, level = 1) {
   clearTimeout(toastTimer);
   pointer = null;
   clearChargeFlights();
-  canvas.classList.remove('sb-shake');
+  canvas.classList.remove('sb-shake','sb-shake-small');
   starSlots.forEach(slot => slot.classList.remove('sb-spark'));
   document.getElementById('home').hidden = true;
   shell.hidden = false;
@@ -607,7 +607,10 @@ function starBurst(x,y,size,rotation) {
 const clearWindup = 18;
 const clearIntervalMs = 94;
 const clearSettle = 86;
-const powerHitStop = 80;
+const powerHitIntervalMs = 28;
+const powerFlashMs = 80;
+const powerBurstMs = 155;
+const powerRingMs = 125;
 const powerSettle = 240;
 const maxPowerChainRounds = 20;
 
@@ -717,20 +720,67 @@ function beginClear(board, rows, active, combo, charge = 0) {
   }
 }
 
-function drawMeteorTarget({x,y},cross) {
-  ctx.fillStyle = '#e7aaff60';
-  ctx.fillRect(x*unit,0,unit,boardHeight);
-  if (cross) ctx.fillRect(0,y*unit,boardWidth,unit);
-  ctx.fillStyle = '#fff1b8';
-  ctx.fillRect(x*unit+3,0,5,boardHeight);
-  if (cross) ctx.fillRect(0,y*unit+3,boardWidth,5);
-  if (state.mode === 'aim') {
-    ctx.save();
-    ctx.strokeStyle = '#fff1b8';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x*unit+1,y*unit+1,unit-2,unit-2);
-    ctx.restore();
+function drawAimGuide(target, cross) {
+  const y = boardHeight * (target && target.y < height/2 ? 2/3 : 1/3);
+  const x = boardWidth/2;
+  ctx.save();
+  ctx.fillStyle = '#211034dc';
+  ctx.fillRect(0,y-unit,boardWidth,unit*2);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#211034';
+  ctx.fillStyle = '#fff1cc';
+  const title = cross ? '십자로 삭제됩니다.' : '세로줄이 삭제됩니다.';
+  ctx.font = 'bold 22px system-ui';
+  ctx.strokeText(title,x,y-12);
+  ctx.fillText(title,x,y-12);
+  ctx.font = '17px system-ui';
+  ctx.strokeText('블럭을 선택하세요.',x,y+13);
+  ctx.fillText('블럭을 선택하세요.',x,y+13);
+  ctx.restore();
+}
+
+function drawMeteorTarget({x,y}, cross, now) {
+  const still = reducedMotion.matches;
+  const pulse = still ? 0 : Math.sin(now/135);
+  const px = (x+.5)*unit, py = (y+.5)*unit;
+  const radius = unit/2+1+pulse*1.5;
+  const reach = unit/2+15+pulse*2.5;
+  const directions = cross ? [[0,-1],[0,1],[-1,0],[1,0]] : [[0,-1],[0,1]];
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#211034';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(px-radius,py-radius,radius*2,radius*2);
+  ctx.globalAlpha = .9+pulse*.1;
+  ctx.strokeStyle = ctx.fillStyle = '#ffe39a';
+  ctx.shadowColor = '#ffcf6a';
+  ctx.shadowBlur = still ? 6 : 8+pulse*4;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(px-radius,py-radius,radius*2,radius*2);
+  for (const [dx,dy] of directions) {
+    const tipX = px+dx*reach, tipY = py+dy*reach;
+    const baseX = tipX-dx*10, baseY = tipY-dy*10;
+    ctx.beginPath();
+    ctx.moveTo(tipX,tipY);
+    ctx.lineTo(baseX-dy*8,baseY+dx*8);
+    ctx.lineTo(baseX+dy*8,baseY-dx*8);
+    ctx.closePath();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#211034';
+    ctx.stroke();
+    ctx.fill();
   }
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fff1cc';
+  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([dx,dy],i) => {
+    ctx.globalAlpha = still ? .8 : .55+.45*Math.sin(now/110+i*Math.PI/2);
+    starBurst(px+dx*(radius+1),py+dy*(radius+1),still ? 5 : 4.5+1.5*Math.sin(now/110+i*Math.PI/2),still ? 0 : now/400);
+  });
+  ctx.restore();
 }
 
 const quadTail = 610;
@@ -785,39 +835,41 @@ function drawQuadFinale(flash, age) {
 function drawClearParticles(flash, age) {
   const still = reducedMotion.matches;
   if (flash.target) {
-    const {x,y} = flash.target;
-    if (!still && age < 105) {
-      const px = (x+.5)*unit, py = (y+.5)*unit*Math.min(1,age/100)**2;
-      ctx.save();
-      ctx.fillStyle = '#dcc0ff';
-      ctx.globalAlpha = .65;
-      ctx.beginPath();
-      ctx.moveTo(px-9,py);
-      ctx.lineTo(px,Math.max(0,py-100));
-      ctx.lineTo(px+9,py);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.shadowColor = '#cc8aff';
-      ctx.shadowBlur = 21;
+    const animate = !flash.still && !still;
+    for (const {x,y,hitAt} of flash.tiles) {
+      const elapsed = age-hitAt;
+      if (elapsed < 0 || elapsed >= powerFlashMs) continue;
+      ctx.globalAlpha = .76*(1-elapsed/powerFlashMs)**2;
       ctx.fillStyle = '#fff3de';
-      starBurst(px,py,19,age/40);
-      ctx.restore();
+      ctx.beginPath();
+      ctx.roundRect(x*unit+1,y*unit+1,unit-2,unit-2,5);
+      ctx.fill();
     }
-    flash.tiles.forEach(tile => {
-      const t = (age-(still ? 0 : (Math.abs(tile.y-y)+Math.abs(tile.x-x))*3))/155;
-      if (t >= 1) return;
-      if (t < 0) return;
-      ctx.globalAlpha = 1-t;
-      ctx.fillStyle = colors[tile.type] || '#ddd1fa';
-      const px = (tile.x+.5)*unit, py = (tile.y+.5)*unit;
-      if (still) ctx.fillRect(px-12,py-12,24,24);
-      else {
-        starBurst(px,py-t*36,17-t*10,t*4);
-        ctx.fillStyle = '#fff1ff';
-        starBurst(px-t*18,py-t*16,4*(1-t*.7),t*5);
-        starBurst(px+t*21,py+t*7,5*(1-t*.7),-t*4);
+    if (animate) {
+      const ring = age/powerRingMs;
+      if (ring >= 0 && ring < 1) {
+        ctx.globalAlpha = .85*(1-ring);
+        ctx.strokeStyle = '#ffcf69';
+        ctx.lineWidth = 3*(1-ring)+1;
+        ctx.beginPath();
+        ctx.arc((flash.target.x+.5)*unit,(flash.target.y+.5)*unit,8+40*(1-(1-ring)**2),0,Math.PI*2);
+        ctx.stroke();
       }
-    });
+      const bursting = flash.tiles.filter(tile => age >= tile.hitAt && age-tile.hitAt < powerBurstMs);
+      const count = Math.min(6,Math.floor(particlesLeft/Math.max(1,bursting.length)));
+      for (const {x,y,type,hitAt} of bursting) {
+        const t = (age-hitAt)/powerBurstMs;
+        ctx.globalAlpha = (1-t)**.75;
+        ctx.fillStyle = colors[type] || '#ddd1fa';
+        const px = (x+.5)*unit, py = (y+.5)*unit;
+        const travel = 1-(1-t)**2;
+        for (let i=0;i<count;i++) {
+          const angle = (x+y)*.7+i*Math.PI*2/count;
+          const reach = unit*(1+i%3*.25)*travel;
+          starBurst(px+Math.cos(angle)*reach,py+Math.sin(angle)*reach,4+i%3,angle+t*(6+i%2*4));
+        }
+      }
+    }
   } else {
     flash.rows.forEach((row,index) => {
       const t = (age-clearWindup-index*clearIntervalMs)/245;
@@ -956,6 +1008,14 @@ window.addEventListener('resize',queueLayout);
 window.visualViewport?.addEventListener('resize',queueLayout);
 window.addEventListener('orientationchange',queueLayout);
 
+function shakeBoard(small = false) {
+  if (reducedMotion.matches) return;
+  canvas.classList.remove('sb-shake');
+  canvas.classList.toggle('sb-shake-small',small);
+  void canvas.offsetWidth;
+  canvas.classList.add('sb-shake');
+}
+
 function draw(now) {
   particlesLeft = maxParticles;
   ctx.fillStyle = '#160d27';
@@ -968,15 +1028,29 @@ function draw(now) {
   const settling = flash?.rows && age < flash.lastHit+clearSettle;
   if (flash?.quad && age >= flash.lastHit && !flash.shaken) {
     flash.shaken = true;
-    if (!reducedMotion.matches) {
-      canvas.classList.remove('sb-shake');
-      void canvas.offsetWidth;
-      canvas.classList.add('sb-shake');
-    }
+    shakeBoard();
+  }
+  if (flash?.target && !flash.still && !flash.shaken && age >= (flash.lastHit || powerRingMs)) {
+    flash.shaken = true;
+    shakeBoard(true);
   }
   const gravity = flash?.gravity;
   const fallAge = age-(flash?.lastHit ?? 0);
-  if (gravity && fallAge >= 0 && fallAge < powerSettle && !reducedMotion.matches) {
+  let visibleBoard = state.board;
+  if (flash?.target && fallAge < 0) {
+    if (gravity) {
+      visibleBoard = Array.from({length:height},empty);
+      gravity.forEach(({x,y,type}) => {
+        visibleBoard[y][x] = type;
+        drawBlock(x,y,type);
+      });
+    } else state.board.forEach((row,y) => row.forEach((type,x) => { if (type) drawBlock(x,y,type); }));
+    flash.tiles.forEach(({x,y,type,hitAt}) => {
+      if (age >= hitAt) return;
+      if (gravity) visibleBoard[y][x] = type;
+      drawBlock(x,y,type);
+    });
+  } else if (gravity && fallAge >= 0 && fallAge < powerSettle && !flash.still && !reducedMotion.matches) {
     const t = (fallAge/powerSettle)**2;
     gravity.forEach(({x,y,toY,type}) => drawBlock(x,y+(toY-y)*t,type));
   } else if (settling && (!gravity || fallAge < 0)) {
@@ -1026,7 +1100,7 @@ function draw(now) {
     ctx.restore();
   }
   if (state.dropFlight) drawFallingPiece(state.dropFlight,now);
-  else if (state.active && valid(state.active)) {
+  else if (state.active && valid(state.active,visibleBoard)) {
     const {type,cells,x,y} = state.active;
     let landing = y;
     if (!state.power) while (valid({...state.active,y:landing+1})) landing++;
@@ -1084,9 +1158,8 @@ function draw(now) {
       ctx.globalAlpha = 1;
     }
   }
-  if (state.target) drawMeteorTarget(state.target,state.cost === 5);
   if (flash) {
-    const duration = flash.target ? 430 : Math.max(360,flash.lastHit+245);
+    const duration = Math.max(360,flash.lastHit+245);
     if (age < duration) {
       drawClearParticles(flash,age);
     } else state.flash = null;
@@ -1123,6 +1196,11 @@ function draw(now) {
       ctx.globalAlpha = 1;
     }
   }
+  if (state.mode === 'aim') {
+    const cross = state.cost === 5;
+    drawAimGuide(state.target,cross);
+    if (state.target) drawMeteorTarget(state.target,cross,now);
+  }
 }
 
 function tick(now) {
@@ -1138,7 +1216,10 @@ function tick(now) {
   lastTime = now;
   advanceCharge(now);
   const powering = state.mode === 'power';
-  if (powering && now >= state.power.until) advancePower(now);
+  if (powering) {
+    playPowerHits(now);
+    if (now >= state.power.until) advancePower(now);
+  }
   if (state.mode === 'finishing' && now >= state.nextPieceAt) finish(true);
   const flying = state.dropFlight;
   if (!powering && state.mode === 'play') {
@@ -1232,7 +1313,7 @@ get('meteor').onclick = () => aim(3);
 get('cross').onclick = () => aim(5);
 function activatePower() {
   if (!state.target) return;
-  state.power = {target:state.target,cross:state.cost === 5,phase:'hit',chain:0,rounds:0,until:performance.now()+powerHitStop,
+  state.power = {target:state.target,cross:state.cost === 5,phase:'hit',chain:0,rounds:0,until:performance.now(),
     keepLock:state.resets >= 8 && !!state.active && grounded()};
   state.mode = 'power';
   state.charge -= state.cost;
@@ -1240,21 +1321,69 @@ function activatePower() {
   canvas.focus({preventScroll:true});
   update();
 }
+let powerNoise;
+function playPowerNoise(time) {
+  const duration = .025;
+  if (!powerNoise) {
+    powerNoise = audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate);
+    const samples = powerNoise.getChannelData(0);
+    for (let i=0;i<samples.length;i++) samples[i] = Math.random()*2-1;
+  }
+  const source = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+  source.buffer = powerNoise;
+  filter.type = 'highpass';
+  filter.frequency.value = 1800;
+  gain.gain.setValueAtTime(.09,time);
+  gain.gain.exponentialRampToValueAtTime(.001,time+duration);
+  source.connect(filter).connect(gain).connect(audio.destination);
+  source.start(time);
+}
+
+function playPowerHits(now) {
+  const flash = state.flash;
+  if (state.power.phase !== 'settle' || !flash?.target) return;
+  let distance;
+  while (flash.nextHit < flash.distances.length &&
+      now-flash.start >= flash.distances[flash.nextHit]*powerHitIntervalMs) {
+    distance = flash.distances[flash.nextHit];
+    flash.nextHit++;
+  }
+  if (distance === undefined || record.muted) return;
+  if (audio?.state !== 'running') {
+    if (!flash.clipPlayed) playClip('clear');
+    flash.clipPlayed = true;
+    return;
+  }
+  const time = audio.currentTime;
+  clearTone(time,285+distance*16,105+distance*8,.32,.042,'triangle');
+  clearTone(time,1560+distance*65,700+distance*35,.08,.034,'triangle');
+  playPowerNoise(time);
+}
 function advancePower(now) {
   const power = state.power;
   if (power.phase === 'hit') {
     const {x,y} = power.target;
     const tiles = state.board.flatMap((row,cy) => row.flatMap((type,cx) =>
       type && (cx === x || (power.cross && cy === y)) ? [{x:cx,y:cy,type}] : []));
+    const still = reducedMotion.matches;
+    const hitDistances = new Set([0]);
+    for (const tile of tiles) {
+      const distance = still ? 0 : Math.abs(tile.x-x)+Math.abs(tile.y-y);
+      tile.hitAt = distance*powerHitIntervalMs;
+      hitDistances.add(distance);
+    }
+    const distances = [...hitDistances].sort((a,b) => a-b);
+    const lastHit = distances.at(-1)*powerHitIntervalMs;
     const board = state.board.map(row => row.map((type,cx) => cx === x ? null : type));
     const gravity = power.cross ? compressColumns(board,[y]) : null;
     state.board = gravity ? gravity.board : board;
     power.keepLock &&= valid(state.active) && grounded();
-    state.flash = {tiles,start:now,target:power.target,gravity:gravity?.tiles};
+    state.flash = {tiles,start:now,target:power.target,gravity:gravity?.tiles,still,distances,lastHit,nextHit:0};
     state.target = null;
     power.phase = 'settle';
-    power.until = now+(power.cross && reducedMotion.matches ? 0 : powerSettle);
-    sound(power.cross ? [156,523,784,1047] : [196,659,880]);
+    power.until = now+lastHit+(power.cross && still ? 0 : powerSettle);
+    if (!still) shakeBoard();
+    playPowerHits(now);
     updateDanger();
     return;
   }
