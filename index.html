@@ -58,19 +58,21 @@ radial-gradient(circle at 96% 57%,#ffe6a7 0 1px,transparent 2px)}
 margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)}
 .homeHero{position:relative;margin-inline:auto;width:min(100%,59dvh)}
 .visuallyHidden{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
-.signArt{display:block;width:100%;height:auto;filter:brightness(.86) saturate(.82)}
+.signArt{display:block;width:100%;height:auto;filter:brightness(.78) saturate(.78)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(72px,16dvh,152px);gap:8px;margin-block:4px}
 .tile{position:relative;isolation:isolate;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
 padding:0;border:0;border-radius:0;color:#fff1bd;line-height:1.15;font-weight:850;font-size:clamp(13px,4vw,20px);background:#ba6bf3;
 --edge:10px;clip-path:polygon(var(--edge) 0,calc(100% - var(--edge)) 0,100% var(--edge),100% calc(100% - var(--edge)),calc(100% - var(--edge)) 100%,var(--edge) 100%,0 calc(100% - var(--edge)),0 var(--edge))}
 .tile::before{content:"";position:absolute;z-index:-1;inset:3px;background:#271444;clip-path:inherit}
-.tiles .tile{padding:3px}
-.tiles .tile[aria-pressed="true"],.tiles .tile:focus-visible{background:#ffdc74}
+.tiles .tile{display:grid;grid-template:minmax(0,1fr) auto / minmax(0,1fr);align-items:stretch;justify-content:stretch;
+border:2px solid #9d55bd;border-radius:9px;clip-path:none;overflow:hidden;background:#210d32;color:#fff;font-size:clamp(13px,4.7vw,20px)}
+.tiles .tile::before{content:none}
+.tiles .tile[aria-pressed="true"],.tiles .tile:focus-visible{border-color:#ffdc74}
 .tiles .tile[aria-pressed="true"] .tileLabel{background:#48255d}
-.tileArt{display:block;width:100%;flex:1;min-height:0;object-fit:cover;filter:brightness(.88) saturate(.82);object-position:center;clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%,0 7px)}
-.tileLabel{display:flex;align-items:center;justify-content:center;gap:4px;flex:none;width:100%;min-height:28px;padding:3px 1px;
-background:#29154b;border-top:2px solid #974ccc;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px))}
-.tileLabel small{padding:1px 3px;color:#f3d6ff;border:1px solid #ae71dd;border-radius:5px;font-size:clamp(9px,2.6vw,12px)}
+.tileArt{display:block;width:100%;height:100%;min-height:0;object-fit:cover}
+.tileLabel{display:flex;align-items:center;justify-content:center;gap:4px;min-height:clamp(25px,4.15dvh,34px);padding:2px 1px;
+background:#2b123e;border-top:1px solid #82429f;white-space:nowrap}
+.tileLabel small{padding:1px 4px;color:#fff;border:1px solid #bd79dc;border-radius:7px;font-size:clamp(9px,2.8vw,12px)}
 .homeTools{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:3px 0 5px;color:#f1d6ff;
 --record-large:clamp(12px,3.6vw,16px);--record-small:clamp(11px,3vw,14px);font-size:var(--record-large)}
 #home-block-records{display:flex;flex-wrap:wrap;gap:2px 9px;font-size:var(--record-small)}
@@ -86,9 +88,16 @@ background:#29154b;border-top:2px solid #974ccc;white-space:nowrap;clip-path:pol
 #collection{position:absolute;inset:100% 0 auto;max-height:26dvh;overflow:auto;margin:0;padding:7px 15px 7px 30px;text-align:left;
 color:#f1d6ff;font-size:var(--record-small);background:#291743;border:2px solid #ab66df;border-radius:8px}
 #collection li{margin:.35em 0}
-.homeEntrance{position:relative;flex:1;min-height:0;width:min(100%,510px);margin-top:20px;
-background:#281143 url("assets/home/v2-entrance.jpg") center top / cover no-repeat;filter:brightness(.62) saturate(.7)}
-.homeEntrance::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 35%,#10091dcc)}
+.homeEntrance{position:relative;flex:1;min-height:0;width:100%;z-index:-1;pointer-events:none}
+.homeEntrance span{position:absolute;left:var(--x);top:var(--y);width:var(--size);height:var(--size);
+width:calc(var(--size) * 1.6);height:calc(var(--size) * 1.6);border-radius:50%;background:#e3c2f2;opacity:.72}
+.homeEntrance .homeStarTwinkle{width:calc(var(--size) * 4);height:calc(var(--size) * 4);border-radius:0;background:#ffe1a0;opacity:.85;
+clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
+.homeEntrance svg{position:absolute;inset:auto 0 0;width:100%;height:min(48px,24%);display:block}
+@media (prefers-reduced-motion:no-preference){
+  .homeEntrance .homeStarTwinkle{animation:homeStarTwinkle 5s ease-in-out var(--delay) infinite}
+}
+@keyframes homeStarTwinkle{50%{opacity:.35}}
 #difficulty{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:22px;background:#100a22c9}
 .difficultyPanel{width:min(100%,270px);padding:19px 18px;background:#25193e;border:2px solid #a687ca;box-shadow:inset 0 0 0 3px #392650}
 .difficultyPanel h2{text-align:center;margin:0 0 13px;color:#ffe4aa;font-size:1.2rem}
@@ -255,10 +264,10 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </div>
 </div>
 <div class="tiles" role="group" aria-label="미니게임 선택">
-<button class="tile" data-game="rabbit" aria-pressed="false"><img class="tileArt" src="assets/home/v2-card-shooting.png" alt="" draggable="false"><span class="tileLabel">달토끼 슈팅</span></button>
-<button class="tile" data-game="blocks" aria-pressed="false"><img class="tileArt" src="assets/home/v2-card-blocks.png" alt="" draggable="false"><span class="tileLabel">별빛 블록</span></button>
-<button class="tile" data-game="library" aria-pressed="false"><img class="tileArt" src="assets/home/v2-card-library.png" alt="" draggable="false"><span class="tileLabel">별빛 도서관<small data-pending>준비 중</small></span></button>
-<button class="tile" data-game="frog" aria-pressed="false"><img class="tileArt" src="assets/home/v2-card-frog.png" alt="" draggable="false"><span class="tileLabel">개구리 점프<small data-pending>준비 중</small></span></button>
+<button class="tile" data-game="rabbit" aria-pressed="false"><img class="tileArt" src="assets/home/v3-icon-shooting.png" alt="" draggable="false"><span class="tileLabel">달토끼 슈팅</span></button>
+<button class="tile" data-game="blocks" aria-pressed="false"><img class="tileArt" src="assets/home/v3-icon-blocks.png" alt="" draggable="false"><span class="tileLabel">별빛 블록</span></button>
+<button class="tile" data-game="library" aria-pressed="false"><img class="tileArt" src="assets/home/v3-icon-library.png" alt="" draggable="false"><span class="tileLabel">별빛 도서관<small data-pending>준비 중</small></span></button>
+<button class="tile" data-game="frog" aria-pressed="false"><img class="tileArt" src="assets/home/v3-icon-frog.png" alt="" draggable="false"><span class="tileLabel">개구리 점프<small data-pending>준비 중</small></span></button>
 </div>
 <div class="homeTools">
 <div class="homeRecords" id="home-rabbit-records">
@@ -271,7 +280,30 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </div>
 <ul id="collection" hidden></ul>
 </div>
-<div class="homeEntrance" aria-hidden="true"></div>
+<div class="homeEntrance" aria-hidden="true">
+  <span style="--x:8%;--y:23%;--size:2px"></span><span style="--x:17%;--y:8%;--size:1px"></span>
+  <span style="--x:26%;--y:29%;--size:1px"></span><span style="--x:38%;--y:14%;--size:2px"></span>
+  <span style="--x:47%;--y:32%;--size:1px"></span><span style="--x:56%;--y:10%;--size:1px"></span>
+  <span style="--x:67%;--y:23%;--size:2px"></span><span style="--x:76%;--y:12%;--size:1px"></span>
+  <span class="homeStarTwinkle" style="--x:89%;--y:27%;--size:3px;--delay:-1.6s"></span><span style="--x:96%;--y:9%;--size:1px"></span>
+  <span style="--x:4%;--y:46%;--size:1px"></span><span class="homeStarTwinkle" style="--x:14%;--y:53%;--size:3px;--delay:-2.2s"></span>
+  <span style="--x:22%;--y:43%;--size:1px"></span><span style="--x:33%;--y:49%;--size:2px"></span>
+  <span style="--x:42%;--y:61%;--size:1px"></span><span style="--x:52%;--y:46%;--size:1px"></span>
+  <span style="--x:61%;--y:56%;--size:2px"></span><span style="--x:72%;--y:42%;--size:1px"></span>
+  <span style="--x:81%;--y:54%;--size:2px"></span><span style="--x:91%;--y:47%;--size:1px"></span>
+  <span style="--x:96%;--y:65%;--size:1px"></span><span style="--x:8%;--y:72%;--size:2px"></span>
+  <span style="--x:19%;--y:77%;--size:1px"></span><span style="--x:29%;--y:66%;--size:1px"></span>
+  <span style="--x:35%;--y:81%;--size:1px"></span><span class="homeStarTwinkle" style="--x:47%;--y:75%;--size:3px;--delay:-.4s"></span>
+  <span style="--x:55%;--y:87%;--size:1px"></span><span style="--x:65%;--y:72%;--size:1px"></span>
+  <span class="homeStarTwinkle" style="--x:74%;--y:79%;--size:2px;--delay:-3.6s"></span><span style="--x:84%;--y:68%;--size:1px"></span>
+  <span style="--x:91%;--y:81%;--size:1px"></span><span style="--x:97%;--y:36%;--size:2px"></span>
+  <span class="homeStarTwinkle" style="--x:30%;--y:18%;--size:3px;--delay:-2.9s"></span><span class="homeStarTwinkle" style="--x:62%;--y:35%;--size:2px;--delay:-1s"></span>
+  <span class="homeStarTwinkle" style="--x:86%;--y:9%;--size:2px;--delay:-4.2s"></span><span class="homeStarTwinkle" style="--x:21%;--y:88%;--size:2px;--delay:-3.1s"></span>
+  <svg viewBox="0 0 400 48" preserveAspectRatio="none" focusable="false">
+    <path fill="#241044" d="M0 22L23 13L44 8L60 12L89 25L109 22L134 29L168 33L197 29L229 19L259 11L274 12L302 25L322 23L344 13L367 9L382 14L400 24V48H0Z"/>
+    <path fill="#1a0b33" d="M0 33L35 29L56 32L81 29L108 35L144 37L176 33L210 30L243 34L280 30L312 33L346 28L371 32L400 29V48H0Z"/>
+  </svg>
+</div>
 </section>
 <div id="difficulty" hidden role="dialog" aria-modal="true" aria-labelledby="difficultyTitle">
 <div class="difficultyPanel">

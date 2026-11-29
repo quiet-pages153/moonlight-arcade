@@ -146,10 +146,11 @@ function syncMusic() {
     });
   } catch {}
 }
-function playClip(name) {
+function playClip(name, volume = 1) {
   if (typeof Audio !== 'function') return;
   try {
     const clip = fallback[name] ||= new Audio(clips[name] || name);
+    clip.volume = volume;
     clip.currentTime = 0;
     clip.play().catch(() => {});
   } catch {}
@@ -195,18 +196,11 @@ function unlockGameAudio() {
 }
 function landingSound(hard, clearing) {
   if (record.muted) return;
-  if (audio?.state !== 'running') { playClip(hard ? 'hard' : 'land'); return; }
+  if (audio?.state !== 'running') { playClip(hard ? 'hard' : 'land',hard ? .75 : .62); return; }
   const time = audio.currentTime;
-  const strength = clearing ? .72 : 1;
-  clearTone(time,hard ? 320 : 415,hard ? 78 : 128,(hard ? .43 : .33)*strength,.105,'triangle');
-  clearTone(time,hard ? 1200 : 1510,525,.06*strength,.034,'triangle');
-  clearTone(time,hard ? 195 : 270,hard ? 153 : 206,.17*strength,.24);
-  clearTone(time+.027,hard ? 620 : 735,hard ? 545 : 655,.06*strength,.175);
-  if (hard) {
-    clearTone(time,190,102,.15*strength,.14);
-    clearTone(time+.038,1047,1000,.073*strength,.25);
-    clearTone(time+.075,1568,1510,.033*strength,.19);
-  }
+  const strength = clearing ? .65 : 1;
+  clearTone(time,hard ? 220 : 185,hard ? 72 : 93,(hard ? .29 : .19)*strength,.086,'triangle');
+  playPowerNoise(time,(hard ? .065 : .038)*strength,950);
 }
 function update() {
   const score = get('score');
@@ -341,11 +335,12 @@ function completeLesson() {
   save();
   start(false);
 }
-function showLanding(active, distance = 0) {
+function showLanding(active, hard, distance) {
   state.impact = {
     cells:active.cells.map(([x,y])=>[x+active.x,y+active.y]), type:active.type,
-    start:performance.now(),distance
+    start:performance.now(),hard,distance
   };
+  if (hard) shakeBoard(true);
 }
 function contactFloor() {
   if (!grounded()) {
@@ -353,8 +348,6 @@ function contactFloor() {
   } else if (!state.contacted) {
     state.contacted = true;
     state.elapsed = 0;
-    showLanding(state.active);
-    landingSound(false,false);
   }
 }
 function planAttacks(level) {
@@ -451,21 +444,19 @@ function locked(hard = false, distance = 0) {
   state.elapsed = 0;
   for (const [x,y] of active.cells) board[active.y+y][active.x+x] = active.type;
   const full = fullRows(board);
-  if (hard || !state.contacted) {
-    showLanding(active,distance);
-    landingSound(hard,full.length > 0);
+  if (state.mode === 'lesson' && !full.length) {
+    for (const [x,y] of active.cells) board[active.y+y][active.x+x] = null;
+    active.x = 3; active.y = 0;
+    toast('점선을 빈 두 칸에 맞춰보세요');
+    return;
   }
+  showLanding(active,hard,distance);
+  landingSound(hard,full.length > 0);
   if (state.mode === 'lesson') {
-    if (!full.length) {
-      for (const [x,y] of active.cells) board[active.y+y][active.x+x] = null;
-      active.x = 3; active.y = 0;
-      toast('점선을 빈 두 칸에 맞춰보세요');
-      return;
-    }
     state.board = collapseRows(board,full);
     state.active = null;
     state.lessonPlaced = true;
-    beginClear(board,full,active,1,3);
+    beginClear(board,full,active,1,3,0);
     get('lesson-text').textContent = '연속으로 줄을 지우면 콤보! 별빛으로 세로줄도 지워 보세요.';
     get('skip').textContent = '게임 시작';
     update();
@@ -476,10 +467,12 @@ function locked(hard = false, distance = 0) {
   if (!full.length) state.combo = 0;
   else {
     const previousCombo = state.combo;
+    const previousScore = state.score;
     scoreRows(full.length);
     const earned = full.length >= 2 || Math.floor(state.combo/3) > Math.floor(previousCombo/3);
     state.board = collapseRows(board,full);
-    beginClear(board,full,active,state.combo,earned ? (full.length === 4 ? 2 : 1) : 0);
+    beginClear(board,full,active,state.combo,earned ? (full.length === 4 ? 2 : 1) : 0,state.score-previousScore);
+    if (state.level > previousLevel) showLevelUp();
     remember();
   }
   if (state.lines >= finishLines) {
@@ -492,9 +485,6 @@ function locked(hard = false, distance = 0) {
   if (!riseDue()) return;
   if (state.level > previousLevel) {
     planAttacks(state.level);
-    const speed = (fallInterval(previousLevel)/fallInterval(state.level)).toFixed(1);
-    const warning = state.attacks.length ? ' · '+attackWarning() : '';
-    toast(state.level+'단계 · 낙하 '+speed+'배'+warning);
   }
   if (full.length) {
     state.active = null;
@@ -550,11 +540,15 @@ function action(name, manual = true) {
   if (pointer && pointer.piece === state.active) pointer.piece = next;
   state.active = next;
   contactFloor();
+  if ((name === 'rotate' || name === 'reverse') && !record.muted) {
+    if (audio?.state === 'running') clearTone(audio.currentTime,1850,930,.067,.029,'triangle');
+    else playClip('drop',.25);
+  }
   if ((name === 'down' || name === 'nudge') && manual && !state.contacted && !record.muted) {
     const now = performance.now();
     if (now - lastSoftDrop >= 38) {
       lastSoftDrop = now;
-      playClip('drop');
+      playClip('drop',.18);
     }
   }
 }
@@ -589,6 +583,10 @@ function drawBlock(x,y,type,ghost = false) {
 }
 const maxParticles = 84;
 let particlesLeft = maxParticles;
+const landingSquashMs = 80, dropTrailMs = 120, landingDustMs = 210;
+const clearRowFxMs = 245, clearRowSwellMs = 38, stillFxMs = 145, levelFxMs = 540;
+const comboColors = ['#ffe39a','#ffdb9f','#ffd4ae','#ffcdbf','#ffc7d1','#ffc2e2'];
+const levelDash = [0,0];
 function starBurst(x,y,size,rotation) {
   if (particlesLeft <= 0) return;
   particlesLeft--;
@@ -692,14 +690,22 @@ function clearTone(time, high, low, volume, duration, type = 'sine') {
   wave.stop(time+duration);
 }
 
-function beginClear(board, rows, active, combo, charge = 0) {
+function beginClear(board, rows, active, combo, charge = 0, points) {
   const ordered = [...rows].reverse();
   const center = active ? active.x + active.cells.reduce((sum,[x]) => sum+x+.5,0)/active.cells.length : width/2;
   const start = performance.now();
   const lastHit = clearWindup+(ordered.length-1)*clearIntervalMs;
   state.flash = {board,rows:ordered,start,lastHit,center,combo,quad:ordered.length >= 4};
+  const ordinary = points !== undefined;
+  if (ordinary) {
+    state.clearEffect = state.flash;
+    state.flash.visualStart = start;
+    state.flash.points = points;
+    state.flash.scoreLabel = '+'+points.toLocaleString('ko-KR');
+    state.flash.comboLabel = combo >= 2 ? '콤보 '+combo+'!' : '';
+  }
   queueCharge(state.flash,charge);
-  if (state.flash.quad) state.quadEffect = state.flash;
+  if (state.flash.quad && !ordinary) state.quadEffect = state.flash;
   if (record.muted) return;
   if (audio?.state !== 'running') {
     playClip(clearClips[Math.min(4,ordered.length)-1]);
@@ -709,10 +715,11 @@ function beginClear(board, rows, active, combo, charge = 0) {
   ordered.forEach((_,index) => {
     const hit = time+index*clearIntervalMs/1000;
     const final = index === ordered.length-1;
-    clearTone(hit,230+index*35,final ? 72 : 125,final ? .37 : .25,.092,'triangle');
-    clearTone(hit,1320+index*125,440,.085,.044,'triangle');
-    clearTone(hit,406+index*58,290+index*38,final ? .16 : .11,.235);
-    clearTone(hit+.032,850+index*90,760+index*78,.055,.198);
+    clearTone(hit,230+index*35,final ? 72 : 125,ordinary ? (final ? .27 : .22) : (final ? .37 : .25),.092,'triangle');
+    clearTone(hit,1320+index*125,440,ordinary ? .057 : .085,.044,'triangle');
+    clearTone(hit,406+index*58,290+index*38,ordinary ? .055 : (final ? .16 : .11),.235);
+    clearTone(hit+.032,850+index*90,760+index*78,ordinary ? .032 : .055,.198);
+    if (ordinary) playPowerNoise(hit,final ? .067 : .053);
   });
   const last = audio.currentTime+lastHit/1000;
   if (combo > 1) {
@@ -793,9 +800,11 @@ const quadTail = 610;
 
 function drawQuadFinale(flash, age) {
   const elapsed = age-flash.lastHit;
-  if (elapsed < 0 || elapsed >= quadTail) return;
-  const t = elapsed/quadTail;
   const still = reducedMotion.matches;
+  const ordinary = flash.points !== undefined;
+  const duration = ordinary && still ? stillFxMs : quadTail;
+  if (elapsed < 0 || elapsed >= duration) return;
+  const t = elapsed/duration;
   const x = boardWidth / 2;
   const y = Math.min(boardHeight-90,Math.max(100,(flash.rows[0]+.5)*unit-42));
   const titleY = Math.max(48,Math.min(boardHeight-130,y-56));
@@ -803,8 +812,8 @@ function drawQuadFinale(flash, age) {
   if (!still) {
     const travel = 1-(1-t)**3;
     ctx.globalAlpha = .9*(1-t);
-    ctx.strokeStyle = '#fff0ff';
-    ctx.shadowColor = '#ec8dff';
+    ctx.strokeStyle = ordinary ? '#fff3de' : '#fff0ff';
+    ctx.shadowColor = ordinary ? '#e8c8ff' : '#ec8dff';
     ctx.shadowBlur = 17;
     ctx.lineWidth = 7*(1-t)+1;
     ctx.strokeRect(5,5,boardWidth-10,boardHeight-10);
@@ -817,9 +826,13 @@ function drawQuadFinale(flash, age) {
       const reach = travel*(111+(i%4)*24);
       const px = x+Math.cos(angle)*reach;
       const py = y+Math.sin(angle)*reach*.68-travel*53;
-      ctx.fillStyle = ['#fff3d7','#e8a5ff','#8bf1ff','#ffb2de'][i%4];
+      ctx.fillStyle = ordinary ? comboColors[i%comboColors.length] : ['#fff3d7','#e8a5ff','#8bf1ff','#ffb2de'][i%4];
       starBurst(px,py,(i%3===0 ? 15 : 9)*(1-t*.75),angle+t*4);
     }
+  }
+  if (ordinary) {
+    ctx.restore();
+    return;
   }
   ctx.globalAlpha = Math.min(1,(1-t)*3);
   ctx.textAlign = 'center';
@@ -836,6 +849,78 @@ function drawQuadFinale(flash, age) {
   ctx.strokeText(flash.combo+' 콤보',x,titleY+29);
   ctx.fillText(flash.combo+' 콤보',x,titleY+29);
   ctx.restore();
+}
+
+function drawEffectText(text,x,y,size,color,alpha,scale = 1) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(scale,scale);
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#211034';
+  ctx.fillStyle = color;
+  ctx.lineWidth = size >= 28 ? 7 : 4;
+  ctx.font = '900 '+size+'px system-ui';
+  ctx.strokeText(text,0,0);
+  ctx.fillText(text,0,0);
+  ctx.restore();
+}
+
+function drawClearTitle(flash, elapsed, duration) {
+  if (elapsed < 0 || elapsed >= duration) return;
+  const still = reducedMotion.matches;
+  const alpha = Math.min(1,(1-elapsed/duration)*2.4);
+  const middle = boardHeight/2;
+  const count = flash.rows.length;
+  const y = count > 1 ? middle : Math.max(28,flash.rows[0]*unit-15);
+  const pop = still ? 1 : 1+.19*Math.sin(Math.min(1,elapsed/145)*Math.PI);
+  if (count > 1) drawEffectText(count+'줄!',boardWidth/2,y,count === 4 ? 46 : 38,'#fff3de',alpha,pop);
+  drawEffectText(flash.scoreLabel,boardWidth/2,y+(count > 1 ? 35 : 0),count > 1 ? 22 : 16,'#ffe39a',alpha);
+  if (flash.comboLabel) {
+    const step = Math.min(flash.combo-2,comboColors.length-1);
+    const bounce = still ? 0 : 12*Math.sin(Math.min(1,elapsed/175)*Math.PI);
+    const comboY = count > 1 ? y-45 : y < 65 ? y+42 : y-32;
+    drawEffectText(flash.comboLabel,boardWidth/2,comboY-bounce,25+step*3,comboColors[step],alpha,pop);
+  }
+}
+
+function showLevelUp() {
+  state.levelEffect = {start:state.flash.start+state.flash.lastHit+105,label:'단계 '+state.level+'!'};
+}
+
+function drawLevelUp(now) {
+  const effect = state.levelEffect;
+  if (!effect || now < effect.start) return;
+  const still = reducedMotion.matches;
+  const t = (now-effect.start)/(still ? stillFxMs : levelFxMs);
+  if (t >= 1) { state.levelEffect = null; return; }
+  if (!effect.played && state.mode !== 'paused') {
+    effect.played = true;
+    sound([523,659,784,1047]);
+  }
+  const alpha = Math.min(1,(1-t)*2.2);
+  ctx.save();
+  ctx.globalAlpha = alpha*.5;
+  ctx.strokeStyle = '#e8c8ff';
+  ctx.shadowColor = '#e8c8ff';
+  ctx.shadowBlur = 14;
+  ctx.lineWidth = 7;
+  ctx.strokeRect(5,5,boardWidth-10,boardHeight-10);
+  if (!still) {
+    const perimeter = 2*(boardWidth+boardHeight-20);
+    levelDash[0] = perimeter*.22;
+    levelDash[1] = perimeter-levelDash[0];
+    ctx.setLineDash(levelDash);
+    ctx.lineDashOffset = -perimeter*t;
+    ctx.globalAlpha = alpha*.8;
+    ctx.strokeStyle = '#fff3de';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(5,5,boardWidth-10,boardHeight-10);
+  }
+  ctx.restore();
+  drawEffectText(effect.label,boardWidth/2,boardHeight*.27,37,'#fff3de',alpha);
 }
 
 function drawPowerBeam(flash, age) {
@@ -980,7 +1065,59 @@ function drawPowerEffect(flash, age) {
   ctx.restore();
 }
 
+function drawRowBurst(flash, age) {
+  const still = reducedMotion.matches;
+  const duration = still ? stillFxMs : clearRowFxMs;
+  const newest = Math.min(flash.rows.length-1,Math.floor((age-clearWindup)/clearIntervalMs));
+  ctx.save();
+  for (let index=newest;index>=0;index--) {
+    const y = flash.rows[index];
+    const elapsed = age-clearWindup-index*clearIntervalMs;
+    if (elapsed >= duration) break;
+    const t = elapsed/duration;
+    const py = (y+.5)*unit;
+    const center = still ? boardWidth/2 : -unit+(boardWidth+2*unit)*Math.min(1,elapsed/145);
+    ctx.save();
+    ctx.globalAlpha = (1-t)*.93;
+    ctx.translate(center,py);
+    ctx.scale(still ? 7 : 4.5,1);
+    ctx.translate(-center,-py);
+    const beam = ctx.createRadialGradient(center,py,0,center,py,25);
+    beam.addColorStop(0,'#fff3debd');
+    beam.addColorStop(.42,'#e8c8ff72');
+    beam.addColorStop(.76,'#bfe8ff38');
+    beam.addColorStop(1,'#bfe8ff00');
+    ctx.fillStyle = beam;
+    ctx.fillRect(center-25,py-25,50,50);
+    ctx.restore();
+    if (still) continue;
+    const row = flash.board[y];
+    for (let x=0;x<width;x++) {
+      const count = x === (y+3)%width ? 3 : 2;
+      for (let i=0;i<count && particlesLeft>0;i++) {
+        particlesLeft--;
+        const dx = i%2 ? 1 : -1, dy = (i+(x%2)*2)%4 < 2 ? -1 : 1;
+        const size = unit*(.31+i*.035)*(1-.45*t);
+        ctx.save();
+        ctx.globalAlpha = (1-t)**.85;
+        ctx.translate((x+.5)*unit+dx*unit*(.2+1.12*t),(y+.5)*unit+dy*unit*(.2+.83*t)+unit*1.8*t*t);
+        ctx.rotate(dx*dy*t*(2+i*.5));
+        ctx.fillStyle = colors[row[x]] || '#e8c8ff';
+        ctx.fillRect(-size/2,-size/2,size,size);
+        ctx.fillStyle = '#fff3de65';
+        ctx.fillRect(-size/2,-size/2,size,2);
+        ctx.restore();
+      }
+    }
+  }
+  ctx.restore();
+}
+
 function drawClearParticles(flash, age) {
+  if (flash.points !== undefined) {
+    drawRowBurst(flash,age);
+    return;
+  }
   const still = reducedMotion.matches;
   if (flash.target) {
     for (const {x,y,hitAt} of flash.tiles) {
@@ -1032,36 +1169,89 @@ function drawClearParticles(flash, age) {
   }
   ctx.globalAlpha = 1;
 }
+function drawDropTrail(piece,color,distance,alpha,offsetX = 0,offsetY = 0) {
+  if (distance <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  for (const [x,y] of piece) {
+    if (piece.some(([cx,cy]) => cx === x && cy > y)) continue;
+    const px = (offsetX+x)*unit;
+    const bottom = (offsetY+y+.55)*unit;
+    const top = bottom-distance*unit;
+    const glow = ctx.createLinearGradient(0,top,0,bottom);
+    glow.addColorStop(0,color+'00');
+    glow.addColorStop(.55,color+'42');
+    glow.addColorStop(1,color+'b0');
+    ctx.fillStyle = glow;
+    ctx.fillRect(px+4,top,unit-8,bottom-top);
+  }
+  ctx.restore();
+}
+
 function drawFallingPiece(flight, now) {
   const {target,distance,start,duration} = flight;
   const progress = Math.max(0,Math.min(1,(now-start)/duration));
   const traveled = distance*progress**1.45;
-  const y = target.y-distance+traveled;
+  const y = target.y-distance+(reducedMotion.matches ? 0 : traveled);
   const color = colors[target.type];
+  if (!reducedMotion.matches) drawDropTrail(target.cells,color,traveled,.78,target.x,y);
   ctx.save();
   ctx.shadowColor = color;
   ctx.shadowBlur = 16;
-  const columns = target.cells.map(([x]) => x);
-  const head = (y+Math.min(...target.cells.map(([,cy]) => cy)))*unit+3;
-  const tail = Math.max(0,head-Math.min(traveled*unit,3*unit));
-  if (head > tail) {
-    const left = (target.x+Math.min(...columns))*unit;
-    const span = (Math.max(...columns)-Math.min(...columns)+1)*unit;
-    const center = left+span/2;
-    const light = ctx.createLinearGradient(0,tail,0,head);
-    light.addColorStop(0,color+'00');
-    light.addColorStop(.58,color+'90');
-    light.addColorStop(1,color);
-    ctx.fillStyle = light;
-    ctx.fillRect(center-span*.36,tail,span*.72,head-tail);
-    const core = ctx.createLinearGradient(0,tail,0,head);
-    core.addColorStop(0,'#ffffff00');
-    core.addColorStop(.45,'#fff6fb44');
-    core.addColorStop(1,'#fffaff');
-    ctx.fillStyle = core;
-    ctx.fillRect(center-span*.24,tail,span*.48,head-tail);
-  }
   target.cells.forEach(([cx,cy]) => drawBlock(target.x+cx,y+cy,target.type));
+  ctx.restore();
+}
+
+function drawLockedBlock(x,y,type,impact,squash,dy = 0) {
+  if (squash < 1 && impact?.type === type && impact.cells.some(([cx,cy]) => cx === x && cy === y)) {
+    ctx.save();
+    ctx.translate(x*unit,(y+dy+1)*unit);
+    ctx.scale(1,squash);
+    drawBlock(0,-1,type);
+    ctx.restore();
+  } else drawBlock(x,y+dy,type);
+}
+
+function drawLanding(impact, elapsed) {
+  const still = reducedMotion.matches;
+  const duration = still ? stillFxMs : landingDustMs;
+  const t = Math.max(0,elapsed)/duration;
+  if (t >= 1) return;
+  const {cells,distance,type,hard} = impact;
+  ctx.save();
+  if (!still && hard && elapsed < dropTrailMs) {
+    drawDropTrail(cells,colors[type],distance,.7*(1-Math.max(0,elapsed)/dropTrailMs));
+  }
+  let floor = -Infinity, center = 0;
+  for (const [x,y] of cells) {
+    floor = Math.max(y,floor);
+    center += x+.5;
+    ctx.globalAlpha = (1-t)**3*(hard ? .47 : .32);
+    ctx.fillStyle = '#fff3de';
+    ctx.fillRect(x*unit+3,y*unit+3,unit-6,unit-6);
+    if (still) continue;
+    for (let i=0;i<5 && particlesLeft>0;i++) {
+      particlesLeft--;
+      const travel = 1-(1-t)**2;
+      const px = (x+.5)*unit+(i-2)*(4+travel*7);
+      const py = (y+1)*unit-3-travel*(7+i%3*6);
+      ctx.globalAlpha = (1-t)*.76;
+      ctx.fillStyle = i%2 ? '#e8c8ff' : '#fff3de';
+      ctx.beginPath();
+      ctx.arc(px,py,(2+i%3*.6)*(1-.6*t),0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  if (!still && hard) {
+    ctx.globalAlpha = (1-t)**2*.83;
+    ctx.strokeStyle = '#bfe8ff';
+    ctx.shadowColor = '#e8c8ff';
+    ctx.shadowBlur = 7;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(center*unit/cells.length,(floor+1)*unit-6,10+34*t,3+10*t,0,0,Math.PI*2);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -1150,8 +1340,13 @@ function draw(now) {
   const powerEffect = state.powerEffect;
   const powerAge = powerEffect ? now-powerEffect.start : Infinity;
   if (powerAge < 0) now = powerEffect.start-powerEffect.hitStop;
+  const effectsNow = state.effectsPausedAt ?? now;
+  const impact = state.impact;
+  const landingAge = impact ? effectsNow-impact.start : Infinity;
+  const still = reducedMotion.matches;
+  const squash = still ? 1 : .9+.1*Math.max(0,Math.min(1,landingAge/landingSquashMs));
   const settling = flash?.rows && age < flash.lastHit+clearSettle;
-  if (flash?.quad && age >= flash.lastHit && !flash.shaken) {
+  if (flash?.quad && flash.points === undefined && age >= flash.lastHit && !flash.shaken) {
     flash.shaken = true;
     shakeBoard();
   }
@@ -1184,17 +1379,30 @@ function draw(now) {
     flash.board.forEach((row,y) => {
       const hit = flash.rows.indexOf(y);
       if (hit >= 0 && age >= clearWindup+hit*clearIntervalMs) return;
-      const dy = hit >= 0 ? 0 : flash.rows.filter(cleared => cleared > y).length*settle;
-      row.forEach((type,x) => { if (type) drawBlock(x,y+dy,type); });
-      if (hit < 0) return;
+      let dy = 0;
+      if (hit < 0) for (const cleared of flash.rows) if (cleared > y) dy += settle;
       const untilHit = clearWindup+hit*clearIntervalMs-age;
-      ctx.globalAlpha = untilHit < 38 ? .57 : .07;
-      ctx.fillStyle = '#fff3ff';
+      const ordinary = flash.points !== undefined;
+      const swell = ordinary && !still && hit >= 0 ? 1+.2*(1-Math.min(1,untilHit/clearRowSwellMs)**2) : 1;
+      row.forEach((type,x) => {
+        if (!type) return;
+        if (swell > 1) {
+          ctx.save();
+          ctx.translate((x+.5)*unit,(y+.5)*unit);
+          ctx.scale(swell,swell);
+          drawBlock(-.5,-.5,type);
+          ctx.restore();
+        } else drawLockedBlock(x,y,type,impact,squash,dy);
+      });
+      if (hit < 0) return;
+      if (ordinary && still) return;
+      ctx.globalAlpha = ordinary ? .25*Math.max(0,1-untilHit/clearRowSwellMs) : untilHit < 38 ? .57 : .07;
+      ctx.fillStyle = ordinary ? '#fff3de' : '#fff3ff';
       row.forEach((_,x) => ctx.fillRect(x*unit+4,y*unit+4,unit-8,unit-8));
       ctx.globalAlpha = 1;
     });
   } else {
-    state.board.forEach((row,y) => row.forEach((type,x) => { if (type) drawBlock(x,y,type); }));
+    state.board.forEach((row,y) => row.forEach((type,x) => { if (type) drawLockedBlock(x,y,type,impact,squash); }));
   }
   if (powerEffect && !powerEffect.still && !reducedMotion.matches) {
     for (const {x,y,type,hitAt} of powerEffect.tiles) {
@@ -1265,41 +1473,14 @@ function draw(now) {
       drawRotateTrail(state.active,motion.name,t);
     }
   }
-  if (state.impact) {
-    const {cells,start,distance,type} = state.impact;
-    const elapsed = Math.max(0,now-start);
-    const still = reducedMotion.matches;
-    const duration = still ? 145 : 330;
-    if (elapsed >= duration) state.impact = null;
-    else {
-      const t = elapsed/duration, travel = 1-(1-t)**2;
-      const floor = Math.max(...cells.map(([,y])=>y));
-      cells.forEach(([x,y]) => {
-        ctx.fillStyle = '#fff2ff';
-        ctx.globalAlpha = (distance ? .93 : .78)*Math.max(0,1-elapsed/(distance ? 140 : 118));
-        ctx.fillRect(x*unit+3,y*unit+3,unit-6,unit-6);
-      });
-      if (!still) cells.filter(([,y]) => y===floor).forEach(([x,y],i) => {
-        const px = (x+.5)*unit, py = (y+1)*unit-4;
-        ctx.globalAlpha = .85*(1-t);
-        ctx.strokeStyle = colors[type];
-        ctx.lineWidth = 3.8*(1-t)+.7;
-        ctx.beginPath();
-        ctx.ellipse(px,py,12+travel*(distance ? 43 : 30),3+travel*9,0,Math.PI,Math.PI*2);
-        ctx.stroke();
-        for (let j=0;j<7;j++) {
-          ctx.globalAlpha = 1-t;
-          ctx.fillStyle = j%2 ? colors[type] : '#fff4dd';
-          starBurst(px+(j-3)*travel*15,py-travel*(17+(j%3)*15), (j%2 ? 9 : 6)*(1-t*.65),i+j+t*3);
-        }
-      });
-      ctx.globalAlpha = 1;
-    }
+  if (impact) {
+    if (landingAge >= (still ? stillFxMs : landingDustMs)) state.impact = null;
+    else drawLanding(impact,landingAge);
   }
   if (flash) {
     const duration = Math.max(360,flash.lastHit+245);
     if (age < duration) {
-      drawClearParticles(flash,age);
+      if (flash.points === undefined) drawClearParticles(flash,age);
     } else state.flash = null;
   }
   if (state.quadEffect) {
@@ -1307,6 +1488,21 @@ function draw(now) {
     if (quadAge < state.quadEffect.lastHit+quadTail) drawQuadFinale(state.quadEffect,quadAge);
     else state.quadEffect = null;
   }
+  const clearEffect = state.clearEffect;
+  const visualAge = clearEffect ? effectsNow-clearEffect.visualStart : 0;
+  const clearDuration = still ? stillFxMs : clearEffect?.quad ? quadTail : clearRowFxMs;
+  if (clearEffect) {
+    if (visualAge >= clearEffect.lastHit+clearDuration) state.clearEffect = null;
+    else if (!powerEffect && state.mode !== 'power') {
+      if (visualAge >= clearEffect.lastHit && !clearEffect.shaken && state.mode !== 'paused') {
+        clearEffect.shaken = true;
+        shakeBoard(clearEffect.rows.length === 1,clearEffect.rows.length > 1);
+      }
+      drawClearParticles(clearEffect,visualAge);
+      if (clearEffect.quad) drawQuadFinale(clearEffect,visualAge);
+    }
+  }
+  drawLevelUp(effectsNow);
   if (state.readyEffect) {
     const {cross,start} = state.readyEffect;
     const t = (now-start)/(cross ? 620 : 300);
@@ -1340,6 +1536,9 @@ function draw(now) {
       Math.max(powerTitleMs-powerEffect.hitStop,powerEffect.lastHit+powerSwellMs+powerShardMs);
     if (powerAge < duration) drawPowerEffect(powerEffect,powerAge);
     else state.powerEffect = null;
+  }
+  if (state.clearEffect) {
+    drawClearTitle(clearEffect,visualAge-clearEffect.lastHit,clearDuration);
   }
   if (state.mode === 'aim') {
     const cross = state.cost === 5;
@@ -1427,11 +1626,12 @@ function pause(exit = false) {
   if (state.mode === 'aim') closeAim();
   if (state.mode === 'lesson') { if(exit) leave(); return; }
   if (state.mode !== 'play' && state.mode !== 'power') return;
+  state.effectsPausedAt = performance.now();
   if (state.power) {
-    state.powerPausedAt = performance.now();
+    state.powerPausedAt = state.effectsPausedAt;
     state.power.remaining = Math.max(0,state.power.until-state.powerPausedAt);
   } else if (state.powerEffect) {
-    state.powerPausedAt = performance.now();
+    state.powerPausedAt = state.effectsPausedAt;
   }
   state.mode = 'paused';
   pointer = null;
@@ -1471,7 +1671,7 @@ function activatePower() {
   update();
 }
 let powerNoise;
-function playPowerNoise(time) {
+function playPowerNoise(time, volume = .09, cutoff = 1800) {
   const duration = .025;
   if (!powerNoise) {
     powerNoise = audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate);
@@ -1481,8 +1681,8 @@ function playPowerNoise(time) {
   const source = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
   source.buffer = powerNoise;
   filter.type = 'highpass';
-  filter.frequency.value = 1800;
-  gain.gain.setValueAtTime(.09,time);
+  filter.frequency.value = cutoff;
+  gain.gain.setValueAtTime(volume,time);
   gain.gain.exponentialRampToValueAtTime(.001,time+duration);
   source.connect(filter).connect(gain).connect(audio.destination);
   source.start(time);
@@ -1592,6 +1792,11 @@ get('primary').onclick = () => {
   else {
     get('panel').hidden = true;
     lastTime = performance.now();
+    const effectsPausedFor = lastTime-state.effectsPausedAt;
+    if (state.clearEffect) state.clearEffect.visualStart += effectsPausedFor;
+    if (state.impact) state.impact.start += effectsPausedFor;
+    if (state.levelEffect) state.levelEffect.start += effectsPausedFor;
+    state.effectsPausedAt = null;
     const power = state.power;
     state.mode = power ? 'power' : 'play';
     if (power) {
