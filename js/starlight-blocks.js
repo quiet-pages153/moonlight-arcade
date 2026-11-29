@@ -300,7 +300,7 @@ function start(lesson = !record.learned, level = 1) {
   clearTimeout(toastTimer);
   pointer = null;
   clearChargeFlights();
-  canvas.classList.remove('sb-shake','sb-shake-small');
+  canvas.classList.remove('sb-shake','sb-shake-small','sb-shake-big');
   starSlots.forEach(slot => slot.classList.remove('sb-spark'));
   document.getElementById('home').hidden = true;
   shell.hidden = false;
@@ -608,8 +608,14 @@ const clearWindup = 18;
 const clearIntervalMs = 94;
 const clearSettle = 86;
 const powerHitIntervalMs = 28;
+const powerHitStopMs = 70;
 const powerFlashMs = 80;
-const powerBurstMs = 155;
+const powerSwellMs = 40;
+const powerShardMs = 350;
+const powerBeamFadeMs = 180;
+const powerTitleMs = 600;
+const powerStillTitleMs = 220;
+const powerShakeMs = 180;
 const powerRingMs = 125;
 const powerSettle = 240;
 const maxPowerChainRounds = 20;
@@ -832,10 +838,151 @@ function drawQuadFinale(flash, age) {
   ctx.restore();
 }
 
+function drawPowerBeam(flash, age) {
+  const fade = Math.max(0,(age-flash.lastHit)/powerBeamFadeMs);
+  if (age < 0 || fade >= 1) return;
+  const x = (flash.target.x+.5)*unit, y = (flash.target.y+.5)*unit;
+  const reach = unit*(.5+Math.min(age,flash.lastHit)/powerHitIntervalMs);
+  const radius = unit*.8*(1-.85*fade);
+  for (const vertical of flash.cross ? [true,false] : [true]) {
+    const center = vertical ? x : y;
+    const origin = vertical ? y : x;
+    const limit = vertical ? boardHeight : boardWidth;
+    const from = Math.max(0,origin-reach), to = Math.min(limit,origin+reach);
+    const glow = ctx.createLinearGradient(
+      vertical ? center-radius : 0,vertical ? 0 : center-radius,
+      vertical ? center+radius : 0,vertical ? 0 : center+radius);
+    glow.addColorStop(0,'#e8c8ff00');
+    glow.addColorStop(.22,'#e8c8ff48');
+    glow.addColorStop(.5,'#fff3de8c');
+    glow.addColorStop(.78,'#bfe8ff48');
+    glow.addColorStop(1,'#bfe8ff00');
+    ctx.globalAlpha = 1-fade;
+    ctx.fillStyle = glow;
+    if (vertical) ctx.fillRect(center-radius,from,radius*2,to-from);
+    else ctx.fillRect(from,center-radius,to-from,radius*2);
+    for (const tip of [from,to]) {
+      const px = vertical ? x : tip, py = vertical ? tip : y;
+      const tipRadius = radius*.62;
+      const light = ctx.createRadialGradient(px,py,0,px,py,tipRadius);
+      light.addColorStop(0,'#fff3deaa');
+      light.addColorStop(1,'#bfe8ff00');
+      ctx.fillStyle = light;
+      ctx.fillRect(px-tipRadius,py-tipRadius,tipRadius*2,tipRadius*2);
+    }
+    for (let i=1;i<=3;i++) {
+      const along = from+(to-from)*i/4;
+      ctx.fillStyle = i%2 ? '#fff3de' : '#bfe8ff';
+      ctx.globalAlpha = (1-fade)*(.35+.22*Math.sin(age/48+i));
+      starBurst(vertical ? x+(i-2)*radius*.35 : along,
+        (vertical ? along : y+(i-2)*radius*.35)-Math.min(age*.045,radius*.4),3+i%2,i);
+    }
+  }
+}
+
+function drawPowerShards(flash, age) {
+  const bursting = flash.tiles.filter(({hitAt}) => {
+    const elapsed = age-hitAt-powerSwellMs;
+    return elapsed >= 0 && elapsed < powerShardMs;
+  });
+  for (const [index,{x,y,type,hitAt}] of bursting.entries()) {
+    const count = Math.min(4,Math.ceil(particlesLeft/(bursting.length-index)));
+    const t = (age-hitAt-powerSwellMs)/powerShardMs;
+    const px = (x+.5)*unit, py = (y+.5)*unit;
+    for (let i=0;i<count;i++) {
+      const dx = i%2 ? 1 : -1, dy = i<2 ? -1 : 1;
+      ctx.save();
+      ctx.globalAlpha = (1-t)**.85;
+      ctx.translate(px+dx*unit*(.325+1.12*t),py+dy*unit*(.325+.83*t)+unit*1.8*t*t);
+      ctx.rotate(dx*dy*t*(2+i*.5));
+      const size = unit*.65;
+      ctx.fillStyle = colors[type];
+      ctx.fillRect(-size/2,-size/2,size,size);
+      ctx.fillStyle = '#fff3de65';
+      ctx.fillRect(-size/2,-size/2,size,2);
+      ctx.restore();
+      particlesLeft--;
+    }
+  }
+  for (const {x,y,hitAt} of bursting) {
+    const t = (age-hitAt-powerSwellMs)/powerShardMs;
+    ctx.globalAlpha = (1-t)**1.5;
+    ctx.fillStyle = '#ffe39a';
+    const direction = (x+y)%2 ? 1 : -1;
+    starBurst((x+.5+direction*t)*unit,(y+.5-1.3*t)*unit,4*(1-t*.6),t*4);
+  }
+}
+
+function drawPowerEffect(flash, age) {
+  const still = flash.still || reducedMotion.matches;
+  const introAge = age+flash.hitStop;
+  const x = (flash.target.x+.5)*unit, y = (flash.target.y+.5)*unit;
+  ctx.save();
+  const vignette = Math.max(0,1-introAge/(still ? 140 : 300));
+  if (vignette > 0) {
+    const edge = ctx.createRadialGradient(boardWidth/2,boardHeight/2,80,boardWidth/2,boardHeight/2,300);
+    edge.addColorStop(0,'#160d2700');
+    edge.addColorStop(1,'#160d2759');
+    ctx.globalAlpha = vignette;
+    ctx.fillStyle = edge;
+    ctx.fillRect(0,0,boardWidth,boardHeight);
+    ctx.globalAlpha = vignette**2*.8;
+    ctx.strokeStyle = '#ffe39a';
+    ctx.shadowColor = '#fff3de';
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3,3,boardWidth-6,boardHeight-6);
+    ctx.shadowBlur = 0;
+  }
+  if (!still) {
+    drawPowerBeam(flash,age);
+    drawPowerShards(flash,age);
+    const ring = age/powerRingMs;
+    if (ring >= 0 && ring < 1) {
+      ctx.globalAlpha = .72*(1-ring);
+      ctx.strokeStyle = '#ffe39a';
+      ctx.lineWidth = 3*(1-ring)+1;
+      ctx.beginPath();
+      ctx.arc(x,y,8+40*(1-(1-ring)**2),0,Math.PI*2);
+      ctx.stroke();
+    }
+  }
+  const titleMs = still ? powerStillTitleMs : powerTitleMs;
+  if (introAge < titleMs) {
+    const fade = Math.max(0,(introAge-titleMs*.65)/(titleMs*.35));
+    const scale = still ? 1 : introAge < 100 ? .8+.3*introAge/100 : 1+.1*Math.max(0,1-(introAge-100)/95);
+    const centerY = boardHeight/2;
+    const titleY = Math.abs(y-centerY) < 64 ? centerY+(y < centerY ? 82 : -82) : centerY;
+    ctx.globalAlpha = 1-fade;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#211034';
+    ctx.fillStyle = '#fff3de';
+    ctx.font = '900 34px system-ui';
+    ctx.lineWidth = 7;
+    const title = flash.cross ? '십자 폭발!' : '별빛 폭발!';
+    ctx.save();
+    ctx.translate(boardWidth/2,titleY-(still ? 0 : fade*16));
+    ctx.scale(scale,scale);
+    ctx.strokeText(title,0,0);
+    ctx.fillText(title,0,0);
+    ctx.restore();
+    const countX = Math.max(40,Math.min(boardWidth-40,x));
+    const countY = y < 60 ? y+33+(still ? 0 : 14*fade) : y-25-(still ? 0 : 14*fade);
+    const label = '+'+flash.tiles.length+'칸';
+    ctx.fillStyle = '#ffe39a';
+    ctx.font = '800 20px system-ui';
+    ctx.lineWidth = 5;
+    ctx.strokeText(label,countX,countY);
+    ctx.fillText(label,countX,countY);
+  }
+  ctx.restore();
+}
+
 function drawClearParticles(flash, age) {
   const still = reducedMotion.matches;
   if (flash.target) {
-    const animate = !flash.still && !still;
     for (const {x,y,hitAt} of flash.tiles) {
       const elapsed = age-hitAt;
       if (elapsed < 0 || elapsed >= powerFlashMs) continue;
@@ -844,31 +991,6 @@ function drawClearParticles(flash, age) {
       ctx.beginPath();
       ctx.roundRect(x*unit+1,y*unit+1,unit-2,unit-2,5);
       ctx.fill();
-    }
-    if (animate) {
-      const ring = age/powerRingMs;
-      if (ring >= 0 && ring < 1) {
-        ctx.globalAlpha = .85*(1-ring);
-        ctx.strokeStyle = '#ffcf69';
-        ctx.lineWidth = 3*(1-ring)+1;
-        ctx.beginPath();
-        ctx.arc((flash.target.x+.5)*unit,(flash.target.y+.5)*unit,8+40*(1-(1-ring)**2),0,Math.PI*2);
-        ctx.stroke();
-      }
-      const bursting = flash.tiles.filter(tile => age >= tile.hitAt && age-tile.hitAt < powerBurstMs);
-      const count = Math.min(6,Math.floor(particlesLeft/Math.max(1,bursting.length)));
-      for (const {x,y,type,hitAt} of bursting) {
-        const t = (age-hitAt)/powerBurstMs;
-        ctx.globalAlpha = (1-t)**.75;
-        ctx.fillStyle = colors[type] || '#ddd1fa';
-        const px = (x+.5)*unit, py = (y+.5)*unit;
-        const travel = 1-(1-t)**2;
-        for (let i=0;i<count;i++) {
-          const angle = (x+y)*.7+i*Math.PI*2/count;
-          const reach = unit*(1+i%3*.25)*travel;
-          starBurst(px+Math.cos(angle)*reach,py+Math.sin(angle)*reach,4+i%3,angle+t*(6+i%2*4));
-        }
-      }
     }
   } else {
     flash.rows.forEach((row,index) => {
@@ -1008,12 +1130,12 @@ window.addEventListener('resize',queueLayout);
 window.visualViewport?.addEventListener('resize',queueLayout);
 window.addEventListener('orientationchange',queueLayout);
 
-function shakeBoard(small = false) {
+function shakeBoard(small = false, big = false) {
   if (reducedMotion.matches) return;
-  canvas.classList.remove('sb-shake');
+  canvas.classList.remove('sb-shake','sb-shake-big');
   canvas.classList.toggle('sb-shake-small',small);
   void canvas.offsetWidth;
-  canvas.classList.add('sb-shake');
+  canvas.classList.add(big ? 'sb-shake-big' : 'sb-shake');
 }
 
 function draw(now) {
@@ -1025,13 +1147,17 @@ function draw(now) {
   for (let y=1;y<height;y++) ctx.fillRect(0,y*unit,boardWidth,1);
   const flash = state.flash;
   const age = flash ? now-flash.start : Infinity;
+  const powerEffect = state.powerEffect;
+  const powerAge = powerEffect ? now-powerEffect.start : Infinity;
+  if (powerAge < 0) now = powerEffect.start-powerEffect.hitStop;
   const settling = flash?.rows && age < flash.lastHit+clearSettle;
   if (flash?.quad && age >= flash.lastHit && !flash.shaken) {
     flash.shaken = true;
     shakeBoard();
   }
-  if (flash?.target && !flash.still && !flash.shaken && age >= (flash.lastHit || powerRingMs)) {
-    flash.shaken = true;
+  if (powerEffect && !powerEffect.still && !powerEffect.shaken &&
+      powerAge >= Math.max(powerEffect.lastHit,powerShakeMs-powerEffect.hitStop)) {
+    powerEffect.shaken = true;
     shakeBoard(true);
   }
   const gravity = flash?.gravity;
@@ -1069,6 +1195,18 @@ function draw(now) {
     });
   } else {
     state.board.forEach((row,y) => row.forEach((type,x) => { if (type) drawBlock(x,y,type); }));
+  }
+  if (powerEffect && !powerEffect.still && !reducedMotion.matches) {
+    for (const {x,y,type,hitAt} of powerEffect.tiles) {
+      const elapsed = powerAge-hitAt;
+      if (elapsed < 0 || elapsed >= powerSwellMs) continue;
+      const scale = 1+.3*elapsed/powerSwellMs;
+      ctx.save();
+      ctx.translate((x+.5)*unit,(y+.5)*unit);
+      ctx.scale(scale,scale);
+      drawBlock(-.5,-.5,type);
+      ctx.restore();
+    }
   }
   if (state.attacks[0]) {
     ctx.fillStyle = '#ffce87';
@@ -1196,6 +1334,13 @@ function draw(now) {
       ctx.globalAlpha = 1;
     }
   }
+  if (powerEffect) {
+    const still = powerEffect.still || reducedMotion.matches;
+    const duration = still ? powerStillTitleMs :
+      Math.max(powerTitleMs-powerEffect.hitStop,powerEffect.lastHit+powerSwellMs+powerShardMs);
+    if (powerAge < duration) drawPowerEffect(powerEffect,powerAge);
+    else state.powerEffect = null;
+  }
   if (state.mode === 'aim') {
     const cross = state.cost === 5;
     drawAimGuide(state.target,cross);
@@ -1206,16 +1351,18 @@ function draw(now) {
 function tick(now) {
   const resized = layoutPending;
   if (resized) updateLayout();
-  if (state.mode === 'paused' && state.power) {
-    if (resized) draw(state.power.pausedAt);
+  if (state.mode === 'paused' && (state.power || state.powerEffect)) {
+    if (resized) draw(state.powerPausedAt);
     frameId = requestAnimationFrame(tick);
     return;
   }
   const elapsed = now-lastTime;
   const delta = Math.min(50,elapsed);
   lastTime = now;
-  advanceCharge(now);
   const powering = state.mode === 'power';
+  if (!powering || state.power.phase !== 'settle' || !state.flash?.target || now >= state.flash.start) {
+    advanceCharge(now);
+  }
   if (powering) {
     playPowerHits(now);
     if (now >= state.power.until) advancePower(now);
@@ -1281,8 +1428,10 @@ function pause(exit = false) {
   if (state.mode === 'lesson') { if(exit) leave(); return; }
   if (state.mode !== 'play' && state.mode !== 'power') return;
   if (state.power) {
-    state.power.pausedAt = performance.now();
-    state.power.remaining = Math.max(0,state.power.until-state.power.pausedAt);
+    state.powerPausedAt = performance.now();
+    state.power.remaining = Math.max(0,state.power.until-state.powerPausedAt);
+  } else if (state.powerEffect) {
+    state.powerPausedAt = performance.now();
   }
   state.mode = 'paused';
   pointer = null;
@@ -1378,11 +1527,15 @@ function advancePower(now) {
     const gravity = power.cross ? compressColumns(board,[y]) : null;
     state.board = gravity ? gravity.board : board;
     power.keepLock &&= valid(state.active) && grounded();
-    state.flash = {tiles,start:now,target:power.target,gravity:gravity?.tiles,still,distances,lastHit,nextHit:0};
+    const hitStop = still ? 0 : powerHitStopMs;
+    const start = now+hitStop;
+    state.powerEffect = state.flash = {
+      tiles,start,hitStop,target:power.target,cross:power.cross,gravity:gravity?.tiles,still,distances,lastHit,nextHit:0
+    };
     state.target = null;
     power.phase = 'settle';
-    power.until = now+lastHit+(power.cross && still ? 0 : powerSettle);
-    if (!still) shakeBoard();
+    power.until = start+lastHit+(power.cross && still ? 0 : powerSettle);
+    if (!still) shakeBoard(false,true);
     playPowerHits(now);
     updateDanger();
     return;
@@ -1442,11 +1595,12 @@ get('primary').onclick = () => {
     const power = state.power;
     state.mode = power ? 'power' : 'play';
     if (power) {
-      const pausedFor = lastTime-power.pausedAt;
       power.until = lastTime+power.remaining;
-      for (const effect of new Set([state.flash,state.quadEffect,state.readyEffect,...state.chargeFlights])) {
-        if (effect) effect.start += pausedFor;
-      }
+    }
+    if (power || state.powerEffect) {
+      const pausedFor = lastTime-state.powerPausedAt;
+      const effects = power ? [state.flash,state.quadEffect,state.readyEffect,...state.chargeFlights] : [state.flash];
+      for (const effect of new Set([...effects,state.powerEffect])) if (effect) effect.start += pausedFor;
       if (state.riseAt) state.riseAt += pausedFor;
     }
     update();

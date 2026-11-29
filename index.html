@@ -2,6 +2,11 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+(function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
+if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
+else if(/iPhone|iPad|iPod/i.test(ua)){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(t);}})();
+</script>
 <title>달빛 오락실</title>
 <meta name="theme-color" content="#15102b">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
@@ -127,7 +132,7 @@ radial-gradient(circle at 94% 87%,#d690ff 0 1px,transparent 2px),#11032a}
 #sb-game button{min-height:36px;min-width:36px;padding:4px;font-weight:800;touch-action:none}
 .sb-stage{flex:1;min-height:0;width:100%;display:grid;place-items:center}
 .sb-scene{width:var(--sb-scene-width,100%);aspect-ratio:320 / 568;position:relative;container-type:inline-size;
-display:grid;grid-template-rows:auto 6.76056% 72.88732% 4.50704%;align-content:space-between}
+display:grid;grid-template-rows:auto 4.4% 72.88732% 6.86760%;align-content:space-between}
 .sb-top{position:relative}
 .sb-marquee{display:block;width:100%;height:auto;pointer-events:none;filter:url(#sb-marquee-colors);mix-blend-mode:screen}
 #sb-game .sb-top button{position:absolute;top:45%;translate:0 -50%;width:max(36px,9.5cqw);aspect-ratio:1;
@@ -137,6 +142,7 @@ font-size:max(15px,5cqw);line-height:1;border:max(1px,.6cqw) solid #b774e2;backg
 background:#211039;box-shadow:inset 0 0 0 1px #58347d;color:#fff3df}
 .sb-hud{display:grid;grid-template-columns:1.16fr 1fr;text-align:center;line-height:1}
 .sb-stat,.sb-preview{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45cqw}
+.sb-hud .sb-stat{flex-direction:row;align-items:baseline;gap:2.2cqw}
 .sb-stat+.sb-stat{border-left:1px solid #a179bb92}
 .sb-label{font-size:max(11px,3.45cqw);font-weight:800}
 .sb-hud b{color:#ffe287;font-variant-numeric:tabular-nums;font-size:max(15px,5.6cqw);line-height:1}
@@ -149,10 +155,11 @@ background:#211039;box-shadow:inset 0 0 0 1px #58347d;color:#fff3df}
 #sb-test-tools{display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;color:#fff1cd;background:#372450;border:1px solid #906aba;border-radius:8px;padding:4px}
 #sb-test-level{font:inherit;color:inherit;background:#281c43;padding:5px;border-radius:6px}
 #sb-game #sb-test-start{padding-inline:9px;font-size:12px}
-.sb-records{display:flex;align-items:center;justify-content:space-between;gap:1cqw;padding-inline:1.5cqw;
+.sb-records{display:grid;grid-template-columns:1fr 1fr;align-content:center;row-gap:.9cqw;padding-inline:1.5cqw;
 white-space:nowrap;font-size:max(11px,3.1cqw);font-variant-numeric:tabular-nums}
 .sb-records span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.sb-records span+span{border-left:1px solid #8850af;padding-left:1cqw}
+.sb-records span{text-align:center}
+.sb-records span:nth-child(even){border-left:1px solid #8850af}
 .sb-records b{color:#ffe287}
 #sb-game #sb-audio-enable{position:absolute;z-index:2;top:3%;left:50%;translate:-50% 0;min-height:36px;
 padding-inline:14px;font-size:13px;border-color:#bb91e7;white-space:nowrap}
@@ -191,6 +198,8 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 #sb-board{width:100%;height:100%;display:block;touch-action:none}
 #sb-board.sb-full{box-shadow:0 0 12px 3px #ffd671b5}
 #sb-board.sb-shake{animation:sb-shake .12s linear}
+#sb-board.sb-shake-big{animation:sb-shake-big .18s ease-out}
+#sb-game:has(#sb-panel:not([hidden])) #sb-board{animation-play-state:paused}
 #sb-board.sb-shake-small{--sb-shake-offset:1.5px}
 #sb-field::after{content:"";position:absolute;inset:0;pointer-events:none}
 #sb-field.sb-danger::after{background:linear-gradient(#ef609f 0 5px,#9a397b84 6px,transparent 24px);animation:sb-danger 2.4s ease-in-out infinite}
@@ -200,8 +209,9 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 @keyframes sb-power{50%{box-shadow:0 0 9px #ffe092; background:#fff2c5}}
 @keyframes sb-danger{50%{opacity:.5}}
 @keyframes sb-shake{25%{transform:translateX(var(--sb-shake-offset,3px))}65%{transform:translateX(calc(-1 * var(--sb-shake-offset,3px)))}}
+@keyframes sb-shake-big{18%{transform:translate(5px,-2px)}38%{transform:translate(-5px,2px)}58%{transform:translate(3px,-1px)}78%{transform:translate(-2px,1px)}}
 @media(prefers-reduced-motion:reduce){
-  #sb-game #sb-powers button:not(:disabled),#sb-field.sb-danger::after,#sb-board.sb-shake{animation:none}
+  #sb-game #sb-powers button:not(:disabled),#sb-field.sb-danger::after,#sb-board.sb-shake,#sb-board.sb-shake-big{animation:none}
   .sb-flight{display:none}
 }
 #sb-panel #sb-mute{margin-top:6px;width:100%}
@@ -338,5 +348,5 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <script src="js/arcade-home.js"></script>
 <script src="js/firework-bank.js"></script>
 <script src="js/moon-rabbit.js"></script>
-<script src="js/starlight-blocks.js?v=mobile-audio"></script>
+<script src="js/starlight-blocks.js?v=kakao-1"></script>
 </html>
