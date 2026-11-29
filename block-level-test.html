@@ -2,6 +2,11 @@
 <html lang="ko" data-block-test>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+(function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
+if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
+else if(/iPhone|iPad|iPod/i.test(ua)){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(t);}})();
+</script>
 <title>별빛 블록 단계 테스트</title>
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
