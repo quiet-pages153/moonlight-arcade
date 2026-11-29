@@ -1,6 +1,98 @@
 (() => {
 const get=id=>document.getElementById(id);
 const miniGames={};
+const current=window.MOONLIGHT_VERSION;
+const online=Boolean(document.currentScript?.getAttribute('src'))&&/^https?:$/.test(location.protocol);
+const home=get('home');
+const updateStrip=get('home-update');
+const seenKey='moonlight-arcade.seen-version';
+const tryKey='moonlight-arcade.update-try';
+let attemptedVersion, dismissedAttempt;
+let seenVersion, updateChecked=false, latest, checking=false, offer;
+if(current){
+  const [,month,day]=current.date.split('-');
+  get('home-version').textContent='버전 '+current.version+' · '+Number(month)+'.'+day;
+  try { seenVersion=localStorage.getItem(seenKey); } catch {}
+  try { attemptedVersion=sessionStorage.getItem(tryKey); } catch {}
+}
+function showUpdate(info,available){
+  const preparing=available&&info.version===attemptedVersion;
+  if(preparing&&dismissedAttempt===info.version){
+    if(offer)updateStrip.hidden=true;
+    offer=undefined;
+    return;
+  }
+  offer=available?info.version:undefined;
+  get('home-update-title').textContent=preparing?'새 버전을 준비 중이에요. 잠시 뒤 다시 열어 주세요':
+    available?'새 버전 '+info.version+'이 나왔어요':info.version+'로 업데이트됐어요';
+  const notes=get('home-update-notes');
+  notes.hidden=preparing;
+  notes.replaceChildren(...info.notes.slice(0,3).map(note=>{
+    const li=document.createElement('li');
+    li.textContent=note;
+    return li;
+  }));
+  const button=get('home-update-action');
+  button.textContent=available&&!preparing?'업데이트 하기':'닫기';
+  button.onclick=()=>{
+    if(available&&!preparing){
+      const url=new URL(location.href);
+      url.searchParams.set('v',info.version);
+      url.searchParams.set('r',Date.now());
+      try { sessionStorage.setItem(tryKey,info.version); } catch {}
+      location.replace(url.href);
+    }else{
+      if(preparing)dismissedAttempt=info.version;
+      updateStrip.hidden=true;
+      offer=undefined;
+      if(latest&&!home.hidden&&!document.hidden)showUpdate(latest,true);
+    }
+  };
+  updateStrip.hidden=false;
+}
+async function checkVersion(){
+  if(!online||!current||home.hidden||document.hidden||navigator.onLine===false)return;
+  if(!updateChecked){
+    updateChecked=true;
+    const previous=seenVersion;
+    seenVersion=current.version;
+    try { localStorage.setItem(seenKey,seenVersion); } catch {}
+    if(Number(attemptedVersion)>Number(current.version)){
+      showUpdate({version:attemptedVersion,notes:[]},true);
+    }else if((previous&&Number(previous)<Number(current.version))||
+        (!previous&&new URLSearchParams(location.search).get('v')===current.version)){
+      showUpdate(current,false);
+    }
+  }
+  if(latest&&(offer||updateStrip.hidden))showUpdate(latest,true);
+  if(checking)return;
+  checking=true;
+  try {
+    const response=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
+    if(!response.ok)return;
+    const info=await response.json();
+    if(typeof info.version!=='string'||!/^\d+\.\d{2}$/.test(info.version))return;
+    if(Number(info.version)<=Number(current.version)){
+      latest=undefined;
+      if(offer&&offer!==attemptedVersion){
+        updateStrip.hidden=true;
+        offer=undefined;
+      }
+    }else if(Array.isArray(info.notes)){
+      latest=info;
+      if(!home.hidden&&!document.hidden&&(updateStrip.hidden||offer))showUpdate(info,true);
+    }
+  } catch {
+    // Updates are optional when the connection is unavailable.
+  } finally {
+    checking=false;
+  }
+}
+if(online){
+  document.addEventListener('visibilitychange',checkVersion);
+  new MutationObserver(checkVersion).observe(home,{attributes:true,attributeFilter:['hidden']});
+  checkVersion();
+}
 const blocksRecordKey='moonlight-starlight-blocks-v1';
 const homeCardKey='moonlight-arcade.home-card';
 const gameCards=[...document.querySelectorAll('[data-game]')];

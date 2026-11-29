@@ -2,6 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="js/version.js?v=1.30"></script>
 <script>
 (function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
 if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
@@ -252,6 +253,17 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 #sb-game.sb-ended #sb-panel button{margin:0;min-height:44px;font-size:var(--popup-text)}
 #sb-game.sb-ended #sb-primary{background:#ffe094;color:#241639}
 #sb-game.sb-ended #sb-mute,#sb-game.sb-ended #sb-music{display:none}
+#home-version{position:absolute;inset:auto 0 max(3px,env(safe-area-inset-bottom));width:max-content;margin:0 auto;padding:1px 6px;border-radius:4px;background:#bba3cc;color:#211332;font-size:11px;font-weight:800;pointer-events:none}
+#home-update{position:absolute;z-index:3;inset:auto 0 max(21px,calc(env(safe-area-inset-bottom) + 18px));padding:8px 12px;background:#392448;color:#fff0cf;border-block:1px solid #bd935d;text-align:left;font-size:clamp(11px,3.2vw,13px)}
+#home-update strong{font-size:1.1em}
+#home-update ul{margin:4px 0;padding-inline-start:18px}
+#home-update button{padding:4px 10px;background:#e3bc78;color:#241639;font-weight:800}
+@media (max-height:567px),(orientation:landscape),(min-width:385px) and (max-height:720px){
+  #home:has(#home-update:not([hidden])){overflow-y:auto;padding-bottom:max(3px,env(safe-area-inset-bottom))}
+  #home:has(#home-update:not([hidden])) #collection{position:static}
+  #home:has(#home-update:not([hidden])) #home-version{position:static;order:1;flex:none;margin:3px auto 0}
+  #home-update{position:static;align-self:stretch;flex:none}
+}
 </style>
 <main>
 <section id="home">
@@ -308,6 +320,8 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
     <path fill="#1a0b33" d="M0 33L35 29L56 32L81 29L108 35L144 37L176 33L210 30L243 34L280 30L312 33L346 28L371 32L400 29V48H0Z"/>
   </svg>
 </div>
+<p id="home-version"></p>
+<div id="home-update" hidden><strong id="home-update-title" role="status"></strong><ul id="home-update-notes"></ul><button id="home-update-action" type="button"></button></div>
 </section>
 <div id="difficulty" hidden role="dialog" aria-modal="true" aria-labelledby="difficultyTitle">
 <div class="difficultyPanel">
@@ -381,8 +395,8 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="soundButtons"><button id="soundMute" type="button">음소거</button><button id="vibrationToggle" aria-pressed="true" type="button">진동 켬</button><button id="soundDone" type="button">닫기</button></div>
 </dialog>
 </main>
-<script src="js/arcade-home.js"></script>
-<script src="js/firework-bank.js"></script>
-<script src="js/moon-rabbit.js"></script>
-<script src="js/starlight-blocks.js?v=kakao-1"></script>
+<script src="js/arcade-home.js?v=1.30"></script>
+<script src="js/firework-bank.js?v=1.30"></script>
+<script src="js/moon-rabbit.js?v=1.30"></script>
+<script src="js/starlight-blocks.js?v=1.30"></script>
 </html>

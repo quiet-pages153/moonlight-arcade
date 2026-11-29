@@ -4,13 +4,16 @@ const fs = require('fs');
 const path = require('path');
 
 const root = __dirname;
-let source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+let source = readText('index.html');
+function readText(file) {
+  return fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n?/g, '\n');
+}
 
 source = source.replace(/<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*>\n?/g, '');
 let scripts = 0;
 source = source.replace(/<script src="(js\/[^"?]+\.js)(?:\?[^"]*)?"><\/script>/g, (_, file) => {
   scripts++;
-  return '<script>\n' + fs.readFileSync(path.join(root, file), 'utf8') + '</script>';
+  return '<script>\n' + readText(file) + '</script>';
 });
 const mime = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.jpg': 'image/jpeg' };
 let count = 0;

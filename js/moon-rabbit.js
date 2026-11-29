@@ -431,7 +431,7 @@ const combatSounds={
   bomb:[[108,32,.46,.45,'sine'],[67,31,.32,.24,'triangle',.065]],
   pickup:[[650,880,.095,.11],[880,1320,.14,.13,'triangle',.065]]
 };
-let bossBlast,killNoise;
+let bossBlast,killNoise,bombNoise;
 function playKillSound(now){
   if(!killNoise){
     const length=Math.round(audioContext.sampleRate*.026);
@@ -464,6 +464,22 @@ function explosionSound(now){
   playCombatBuffer(bossBlast,.78,now);
   duckShots(now,.32);
 }
+function playBombSound(now){
+  if(!bombNoise){
+    const length=Math.round(audioContext.sampleRate*.42);
+    bombNoise=audioContext.createBuffer(1,length,audioContext.sampleRate);
+    const samples=bombNoise.getChannelData(0);
+    let low=0;
+    for(let i=0;i<length;i++){
+      const noise=Math.random()*2-1,t=i/length;
+      low+=(noise-low)*.16;
+      samples[i]=(low*.8+noise*.2)*(1-t)**2*Math.min(1,i/96);
+    }
+  }
+  playCombatBuffer(bombNoise,.55,now);
+  duckShots(now,.32);
+  soundLayers(combatSounds.bomb);
+}
 function combatSound(kind,preview=false){
   if(!soundOn||!effectsVolume||!effectsBus||audioContext.state!=='running')return;
   const now=audioContext.currentTime;
@@ -473,7 +489,7 @@ function combatSound(kind,preview=false){
     if(!preview)killSoundPlayed=true;
     return;
   }
-  if(kind==='bomb'){explosionSound(now);soundLayers(combatSounds.bomb);return;}
+  if(kind==='bomb'){playBombSound(now);return;}
   if(kind==='escortBlock'){soundLayers(combatSounds.escortBlock);return;}
   if(kind==='shieldBreak'){playKillSound(now);return;}
   if(kind==='stagger'||kind==='hurt'){soundLayers(combatSounds[kind]);return;}
@@ -485,7 +501,7 @@ function combatSound(kind,preview=false){
 }
 function home(){
   audioAttempt++;audioRetry=false;
-  if(run)resetItemCompanions();
+  if(run){resetItemCompanions();resetCombatEffects();}
   friendshipMeter.hidden=true;
   state='home';release();musicSilenceUntil=0;syncSound();battleMusic.currentTime=0;
   get('home').hidden=false;get('game').hidden=true;
@@ -512,10 +528,24 @@ const rescueInstructions=[
   '방어막 전원을 부수세요'
 ];
 function setWings(ids){
-  run.wings=ids;run.wingShots=ids.map((_,i)=>i*.24);
-  run.support=ids.length?6:0;
+  const r=run;
+  r.escortOrder=r.escortOrder.filter(id=>r.escorts.includes(id));
+  ids=ids.filter(id=>!r.escorts.includes(id));
+  const replacements=[];
+  for(const id of ids){
+    if(r.escortOrder.length===2){
+      const oldest=r.escortOrder[0];
+      removeItemCompanion(r.escorts.indexOf(oldest));
+      replacements.push(companions[oldest].name+' → '+companions[id].name+' 교대!');
+    }
+    r.escortOrder.push(id);
+  }
+  r.wings=ids; r.wingShots=ids.map((_,i)=>i*.24);
+  r.support=ids.length?6:0;
+  if(replacements.length)itemPickup(replacements.join('\n'),companions[ids.at(-1)].color);
 }
 function selectCrew(){
+  resetBombEffects();
   release();state='finalSelect';
   run.selected=run.team.at(-1);
   show('최종전 출격','선택 동료와 무작위 동료가 지원해요.','돌파전 출격');
@@ -551,12 +581,14 @@ function recruit(){
   combatSound('rescue');vibrate([20,45,26]);
 }
 function advanceArea(){
-  setWings([run.team.at(-1)]);
+  resetCombatEffects();
   run.area++;run.bombDropChance=0;run.stage=0;run.level++;run.rescued=false;
-  run.bolt=0;run.comet=0;run.drops=[];run.sparks=[];run.invincible=Math.max(run.invincible,.8);
+  run.bolt=0;run.comet=0;run.drops=[];run.pickup=null;run.invincible=Math.max(run.invincible,.8);
+  setWings([run.team.at(-1)]);
   wave();
 }
 function makeBoss(){
+  resetBombEffects();
   const final=run.area===5;
   const profile=pressure[run.mode];
   const hp=Math.round(Math.round(profile.bossHp[final?1:0]*(final?1.6:1.3))*bossDurability);
@@ -746,9 +778,20 @@ function extraAttack(speed){
   fireFormationVolley(e.x,e.y+14,vx,vy,extraVolleys[r.area===2?0:1]);
   r.enemyTimer=enemyFireInterval*Math.max(.62,(r.area===2?1.38:1.12)-pressure[r.mode].interval);
 }
+function resetBombEffects(){
+  if(run.bombTime>0){run.hitStop=0;run.heavyShake=0;}
+  run.bombPending=false;run.bombBursts=[];run.bombAge=0;run.bombDots=[];run.bombTime=0;run.bombOrigin=null;
+  run.sparks=run.sparks.filter(s=>!s.bomb);
+}
+function resetCombatEffects(){
+  resetBombEffects();
+  for(const key of combatTimers)run[key]=0;
+  run.hitStop=0;
+  run.sparks=[];run.flash=0;run.muzzle=0;
+}
 function wave(){
   musicSilenceUntil=0;
-  run.bombPending=false;
+  resetBombEffects();
   run.clock=0;run.enemyTimer=.85*enemyFireInterval;run.diveTimer=1.5;run.waveWait=.85;
   run.enemies=[];run.bullets=[];run.shots=[];run.hitGhosts=[];run.defeated=0;run.volleyCount=0;
   run.entryEnd=0;run.entryBonus=0;run.quickClear=false;
@@ -789,9 +832,13 @@ function wave(){
   const route=['s','v','sweep'][(run.area+run.stage-2)%formationWaves];
   const group=run.stage-rescueStage;
   if(run.area===5&&group>0){
-    if(group>breakthroughCount){setWings(run.wings);makeBoss();return;}
+    if(group>breakthroughCount){
+      if(run.support>0)run.support=6;
+      makeBoss();return;
+    }
     if(group===1){
-      run.support=30;run.preview=Math.max(run.preview,6);
+      if(run.support>0)run.support=30;
+      run.preview=Math.max(run.preview,6);
       if(run.power===maxPower)run.bolt=Math.max(run.bolt,6);
     }
     const entry=breakthroughRoutes[group-1],count=breakthroughSize(group);
@@ -827,6 +874,7 @@ function normalFormation(size,route,top=89){
 function start(){
   run={x:W/2,y:startY,flash:0,muzzle:0,area:1,stage:1,mode,extraCleared:new Set(),rescueMistakes:new Set(),layouts:Object.fromEntries([2,3,4,5].map(area=>[area,{side:Math.random()<.5?-1:1,variant:Math.floor(Math.random()*2)}])),rescued:false,team:[],wings:[],wingShots:[],selected:0,support:0,pickup:null,preview:0,level:1,score:0,hp:3,power:0,bombs:1,bombDropChance:0,shield:false,bolt:0,comet:0,cometShot:0,shots:[],drops:[],sparks:[],fireTimer:0,invincible:0};
   resetItemCompanions();
+  resetCombatEffects();
   release();wave();
   state='playing';get('overlay').hidden=true;hud();focusBoard();activateSound();syncSound();
 }
@@ -989,7 +1037,7 @@ function cageThreats(){
 }
 function startEscape(){
   const r=run;
-  r.bombPending=false;
+  resetBombEffects();
   r.clock=0;r.boss=null;r.satellite=null;r.bossBanner=0;
   r.enemies=[];r.bullets=[];r.shots=[];r.hitGhosts=[];
   r.escort={x:W/2,y:221,result:'',flight:true,shortFlight:true,duration:6,
@@ -1023,7 +1071,7 @@ function escortStep(){
     if(timeout||lost){
       r.rescueMistakes.add(r.area);
       if(e.flight&&!e.shortFlight)r.escortHearts=3;
-      release();state='rescueRetry';
+      resetBombEffects();release();state='rescueRetry';
       if(e.shortFlight){
         show('탈출 엄호 실패','점선으로 '+companion().name+'를 겨누는 적부터 격추하세요.','탈출 엄호 다시 도전');
         return;
@@ -1034,8 +1082,7 @@ function escortStep(){
     return;
   }
   if(r.area<5&&!e.flight){
-    r.escapeCheckpoint={score:r.score,companions:snapshotItemCompanions(),bombs:r.bombs,
-      special:snapshotSpecial(r.special),specialNotice:r.specialNotice};
+    r.escapeCheckpoint={score:r.score,companions:snapshotItemCompanions(),bombs:r.bombs};
     startEscape();return;
   }
   r.escapeCheckpoint=null;
@@ -1045,25 +1092,30 @@ function escortStep(){
   e.result=r.area===5?'루나 구출 성공!':companions[id].name+' 합류 · '+supportNames[id];e.launched=r.clock;e.end=r.clock+1.7;
   burst(e.x,e.y,2,300);
 }
+function visibleItemCount(){
+  return Math.min(run.escorts.length,run.escort?1:2);
+}
 function wingX(i=0){
-  const side=run.wings.length===2?(i===0?-1:1):(run.x>W*.7?-1:1);
+  const side=run.wings.length===2?(i===0?-1:1):run.escorts.length?1:(run.x>W*.7?-1:1);
   return clamp(run.x+side*36,13,W-13);
 }
 function itemCompanionX(i){
   return clamp(run.x+(i===0?-36:36),13,W-13);
 }
 function itemCompanionY(x){
-  const overlapsWing=run.support>0&&(!run.escort||run.boss)&&run.wings.some((_,i)=>Math.abs(wingX(i)-x)<29);
+  const overlapsWing=run.support>0&&!run.escort&&run.wings.some((_,i)=>Math.abs(wingX(i)-x)<29);
   return run.y+3+(overlapsWing?-34:0);
 }
 function resetItemCompanions(){
-  Object.assign(run,{escorts:[],escortOrder:[],escortShots:[],escortHealth:[],escortContacts:[],friendship:0,lastSpecial:-1,special:null,specialNotice:0});
+  Object.assign(run,{escorts:[],escortOrder:[],escortShots:[],escortHealth:[],escortContacts:[],friendship:0,nextSpecial:null,lastSpecial:-1,special:null,specialNotice:0});
   run.drops=run.drops.filter(d=>d.type!=='companion');
 }
 function snapshotItemCompanions(source=run){
-  const {escorts,escortOrder=escorts,escortShots,escortHealth,friendship,lastSpecial}=source;
+  const {escorts,escortOrder,escortShots,escortHealth,friendship,nextSpecial,lastSpecial,wings,wingShots,support,
+    shield,invincible,special,specialNotice,companionGlow,bolt,comet,cometShot,preview}=source;
   return {escorts:[...escorts],escortOrder:[...escortOrder],escortShots:[...escortShots],escortHealth:[...escortHealth],
-    escortContacts:escorts.map(()=>new Set()),friendship,lastSpecial};
+    escortContacts:escorts.map(()=>new Set()),friendship,nextSpecial,lastSpecial,wings:[...wings],wingShots:[...wingShots],support,
+    shield,invincible,special:snapshotSpecial(special),specialNotice,companionGlow,bolt,comet,cometShot,preview};
 }
 function snapshotSpecial(special){
   return special&&{...special,bossDamage:new Map(special.bossDamage)};
@@ -1071,9 +1123,18 @@ function snapshotSpecial(special){
 function dropCompanion(target){
   const r=run;
   if(!r.team.length||r.drops.some(d=>d.type==='companion')||Math.random()>=companionDropChance())return;
-  const available=r.team.filter(id=>!r.escorts.includes(id));
+  const available=r.team.filter(id=>!r.escorts.includes(id)&&!(r.support>0&&r.wings.includes(id)));
   const pool=available.length?available:r.team;
   r.drops.push({x:target.x,y:target.y,type:'companion',id:pool[Math.floor(Math.random()*pool.length)]});
+}
+function removeItemCompanion(slot){
+  const r=run,id=r.escorts[slot];
+  r.escortOrder=r.escortOrder.filter(member=>member!==id);
+  if(r.nextSpecial===id)r.nextSpecial=r.escorts[slot+1]??(slot>0?r.escorts[0]:null);
+  r.escorts.splice(slot,1);
+  r.escortShots.splice(slot,1);
+  r.escortHealth.splice(slot,1);
+  r.escortContacts.splice(slot,1);
 }
 function collectCompanion(id){
   const r=run,friend=companions[id];
@@ -1082,33 +1143,41 @@ function collectCompanion(id){
   r.companionGlow=3;
   let message=friend.name+' 동행!';
   const slot=r.escorts.indexOf(id);
-  if(slot!==-1){
-    r.escortHealth[slot]=escortBlocks;
+  const wing=r.wings.indexOf(id);
+  if(slot!==-1||(r.support>0&&wing!==-1)){
+    if(slot!==-1)r.escortHealth[slot]=escortBlocks;
     message=r.shield?'+300':'보호막!';
     r.shield=true;
     addScore(300);
   }else{
-    let newSlot=r.escorts.length;
-    if(newSlot===2){
-      const oldest=r.escortOrder.shift();
-      if(r.lastSpecial===oldest)r.lastSpecial=id;
-      newSlot=r.escorts.indexOf(oldest);
-      const x=itemCompanionX(newSlot);
-      burst(x,itemCompanionY(x),0,0,companions[oldest].color,'hit');
+    if(r.escortOrder.length===2){
+      const oldest=r.escortOrder[0],itemSlot=r.escorts.indexOf(oldest);
+      if(itemSlot!==-1){
+        const x=itemCompanionX(itemSlot);
+        burst(x,itemCompanionY(x),0,0,companions[oldest].color,'hit');
+        removeItemCompanion(itemSlot);
+      }else{
+        const wingSlot=r.wings.indexOf(oldest);
+        burst(wingX(wingSlot),r.y+3,0,0,companions[oldest].color,'hit');
+        r.wings.splice(wingSlot,1);
+        r.wingShots.splice(wingSlot,1);
+        r.escortOrder.shift();
+      }
       message=companions[oldest].name+' → '+friend.name+' 교대!';
     }
-    r.escorts[newSlot]=id;
+    r.escortShots.push(r.escorts.length*.24);
+    if(r.nextSpecial===null)r.nextSpecial=id;
+    r.escorts.push(id);
     r.escortOrder.push(id);
-    r.escortShots[newSlot]=newSlot*.24;
-    r.escortHealth[newSlot]=escortBlocks;
-    r.escortContacts[newSlot]=new Set();
+    r.escortHealth.push(escortBlocks);
+    r.escortContacts.push(new Set());
   }
   itemPickup(message,friend.color);
 }
 function hitItemCompanions(){
   const r=run;
   const bodies=[...r.enemies,r.boss,r.satellite].filter(unit=>unit&&!unit.dead&&unit.hp>0);
-  for(let i=r.escorts.length-1;i>=0;i--){
+  for(let i=visibleItemCount()-1;i>=0;i--){
     const x=itemCompanionX(i),y=itemCompanionY(x);
     const touches=unit=>(unit.x-x)**2+(unit.y-y)**2<=14**2;
     const contacts=new Set(bodies.filter(touches));
@@ -1130,11 +1199,7 @@ function hitItemCompanions(){
     burst(x,y,0,0,'#fff0b9','hit');
     combatSound('escortBlock');
     if(r.escortHealth[i]>0)continue;
-    r.escorts.splice(i,1);
-    r.escortOrder.splice(r.escortOrder.indexOf(id),1);
-    r.escortShots.splice(i,1);
-    r.escortHealth.splice(i,1);
-    r.escortContacts.splice(i,1);
+    removeItemCompanion(i);
     r.pickup={text:friend.name+' 귀환…',color:friend.color,time:1.2};
   }
 }
@@ -1143,7 +1208,7 @@ function wingCadence(friend,count){
 }
 function wingSupport(dt){
   const r=run;
-  const active=r.boss?r.boss.open&&r.boss.hp>0:!r.escort&&r.enemies.length>0;
+  const active=!r.escort&&(r.boss?r.boss.open&&r.boss.hp>0:r.enemies.length>0);
   const boosted=active&&r.support>0;
   if(boosted){
     r.support=Math.max(0,r.support-dt);
@@ -1154,9 +1219,13 @@ function wingSupport(dt){
       r.wingShots[i]=wingCadence(friend,r.wings.length);
       launch(friend,wingX(i),r.y-10,friend.shotOptions);
     }
+    if(r.support===0){
+      r.wings=[];r.wingShots=[];
+      r.escortOrder=r.escortOrder.filter(id=>r.escorts.includes(id));
+    }
   }
-  if((boosted&&r.wings.length)||r.escort?.result)return;
-  for(const [i,id] of r.escorts.entries()){
+  if(r.escort?.result)return;
+  for(const [i,id] of r.escorts.slice(0,visibleItemCount()).entries()){
     r.escortShots[i]-=dt;
     if(r.escortShots[i]>0)continue;
     const friend=companions[id];
@@ -1176,9 +1245,11 @@ function updateFriendship(dt){
     r.special.time-=dt;
     if(r.special.time<=0)r.special=null;
   }
-  if(!r.special&&r.escorts.length&&r.friendship===friendshipGoal&&!r.escort?.result){
-    const i=(r.escorts.indexOf(r.lastSpecial)+1)%r.escorts.length;
+  const count=visibleItemCount();
+  if(!r.special&&count&&r.friendship===friendshipGoal&&!r.escort?.result){
+    const i=Math.max(0,r.escorts.slice(0,count).indexOf(r.nextSpecial));
     const id=r.escorts[i];
+    r.nextSpecial=r.escorts[(i+1)%r.escorts.length];
     r.friendship=0;r.lastSpecial=id;r.specialNotice=1;r.specialFlash=.25;
     r.special={id,time:specialDurations[id],next:0,volleys:0,bossDamage:new Map()};
     soundLayers(specialSounds[id]);
@@ -1210,6 +1281,7 @@ function bossShotDamage(shot,boss){
   return allowed;
 }
 function beginEnding(){
+  resetBombEffects();
   release();state='ending';run.ending=0;
   get('overlay').hidden=true;
 }
@@ -1254,20 +1326,21 @@ function hitEnemy(r,s,target){
     if(!activeTarget(target)){
       if(!target.blockUntil||r.clock>=target.blockUntil){
         target.blockUntil=r.clock+.17;
-        combatSound('block');burst(target.x,target.y,0,0,'#a5bdf9');
+        if(!s.bomb){combatSound('block');burst(target.x,target.y,0,0,'#a5bdf9');}
       }
       return;
     }
     target.hp-=s.damage||1;target.hitUntil=r.clock+.13;
-    if(target.hp>0){target.whiteFrames=2;combatSound('hit');burst(target.x,target.y,1,0,s.style?.color);return;}
+    if(target.hp>0){if(!s.bomb){target.whiteFrames=2;combatSound('hit');burst(target.x,target.y,1,0,s.style?.color);}return;}
   }
   if(target.phase==='extra'){
     if(target.shieldHp>0){
       target.shieldHp=s.bomb?0:target.shieldHp-1;
       target.whiteFrames=2;
       if(target.shieldHp===0){
-        addScore(50);combatSound('shieldBreak');
-        burst(target.x,target.y,1,50,'#9aaeea','shield');
+        addScore(50);
+        if(s.bomb)s.points=50;
+        else{combatSound('shieldBreak');burst(target.x,target.y,1,50,'#9aaeea','shield');}
       }else{
         combatSound('block');burst(target.x,target.y,0,0,'#bdc8ff');
       }
@@ -1281,30 +1354,31 @@ function hitEnemy(r,s,target){
       return;
     }
     target.hp-=s.damage||1;target.hitUntil=r.clock+.13;
-    if(target.hp>0){target.whiteFrames=2;combatSound('hit');burst(target.x,target.y,1,0,s.style?.color);return;}
+    if(target.hp>0){if(!s.bomb){target.whiteFrames=2;combatSound('hit');burst(target.x,target.y,1,0,s.style?.color);}return;}
     const lastRear=target.kind==='rear'&&!r.enemies.some(e=>e!==target&&!e.dead&&e.kind==='rear');
     if((target.kind==='leader'||lastRear)&&!r.extra.broken){
       r.extra.broken=true;
       for(const plate of r.enemies.filter(e=>e.shieldHp>0)){
-        plate.shieldHp=0;burst(plate.x,plate.y,1,0,'#9aaeea','shield');
+        plate.shieldHp=0;
+        if(!s.bomb)burst(plate.x,plate.y,1,0,'#9aaeea','shield');
       }
       r.pickup={text:'방패 편대 해제!',color:'#ffe9a6',time:1.1};
     }
   }
   if(target.phase==='breakthrough'){
     target.hp-=s.damage||1;target.hitUntil=r.clock+.12;
-    if(target.hp>0){target.whiteFrames=2;combatSound('hit');burst(target.x,target.y,1,0,s.style?.color);return;}
+    if(target.hp>0){if(!s.bomb){target.whiteFrames=2;combatSound('hit');burst(target.x,target.y,1,0,s.style?.color);}return;}
   }
   if(target.phase==='formation'||target.phase==='warning'||target.phase==='dive'||target.phase==='return'){
     target.hp=(target.hp??1)-(s.damage||1);
-    if(target.hp>0){target.whiteFrames=2;combatSound('hit');return;}
+    if(target.hp>0){if(!s.bomb){target.whiteFrames=2;combatSound('hit');}return;}
   }
   target.dead=true;
   chargeFriendship();
   const heavy=target.kind==='leader';
   const swell=!heavy&&target.kind!=='lock'&&target.kind!=='reactor'&&target.kind!=='cageThreat';
-  if(heavy){impact(.05,8);combatSound('stagger');}
-  else{
+  if(!s.bomb&&heavy){impact(.05,8);combatSound('stagger');}
+  else if(!s.bomb){
     combatSound('kill');
     if(swell&&!reducedMotion.matches){
       target.whiteFrames=1;
@@ -1316,8 +1390,11 @@ function hitEnemy(r,s,target){
   addScore(points);
   const color=diving?'#ffac99':enemyArt(target)===enemiesArt.gold?'#ffcf89':
     target.phase==='escort'?'#b5d8ff':'#c8abef';
-  const sparks=burst(target.x,target.y,1,points,color,heavy?'heavy':'normal');
-  sparks.waitForSwell=swell&&!reducedMotion.matches;
+  if(s.bomb){s.points=(s.points??0)+points;}
+  else{
+    const sparks=burst(target.x,target.y,1,points,color,heavy?'heavy':'normal');
+    sparks.waitForSwell=swell&&!reducedMotion.matches;
+  }
   r.defeated++;
   const dropPosition=s.bomb?{x:clamp(target.x,22,W-22),y:clamp(target.y,0,r.y-22)}:target;
   if(!r.escort){
@@ -1384,12 +1461,18 @@ function useBomb(r){
   r.bombPending=false;
   r.bombs--;
   r.invincible=Math.max(r.invincible,2);
+  r.bombDots=r.bullets.filter(b=>!b.dead&&b.x>=0&&b.x<=W&&b.y>=0&&b.y<=H);
   r.bullets=[];
-  for(const enemy of r.enemies){
-    if(enemy.dead||enemy.kind==='lock'||enemy.x<-10||enemy.x>W+10||enemy.y<=-10||enemy.y>H+10)continue;
-    hitEnemy(r,{bomb:true,damage:bombDamage,style:{color:itemColors.bomb}},enemy);
-    if(!enemy.dead)burst(enemy.x,enemy.y,1,0,itemColors.bomb);
-  }
+  const distance=enemy=>Math.hypot(enemy.x-r.x,enemy.y-r.y);
+  const targets=r.enemies.filter(e=>!e.dead&&e.x>=-10&&e.x<=W+10&&e.y>=-10&&e.y<=H+10);
+  const bursts=targets.map(enemy=>{
+    const shot={bomb:true,damage:bombDamage,style:{color:itemColors.bomb}};
+    if(enemy.kind!=='lock')hitEnemy(r,shot,enemy);
+    return {x:clamp(enemy.x,4,W-4),y:clamp(enemy.y,4,H-4),distance:distance(enemy),points:shot.points??0};
+  }).sort((a,b)=>a.distance-b.distance);
+  bursts.forEach((blast,i)=>{blast.at=r.bombAge+i*.025;});
+  r.bombBursts.push(...bursts);
+  r.bombBursts.sort((a,b)=>a.at-b.at);
   const side=r.satellite,boss=r.boss;
   if(side?.hp>0)hitSatellite(r,side,side.maxHp*bombBossRate,itemColors.bomb);
   const victory=boss?.hp>0&&boss.open&&hitBoss(r,boss,boss.maxHp*bombBossRate,boss.x,boss.y);
@@ -1399,6 +1482,17 @@ function useBomb(r){
   combatSound('bomb');
   syncBombButton();
   return victory;
+}
+function advanceBomb(dt){
+  if(!run.bombBursts?.length)return;
+  run.bombAge+=dt;
+  let sounded=false;
+  while(run.bombBursts[0]?.at<=run.bombAge){
+    const {x,y,points}=run.bombBursts.shift();
+    burst(x,y,1,points,itemColors.bomb,'bomb');
+    sounded=true;
+  }
+  if(sounded)combatSound('kill');
 }
 function update(dt){
   const r=run;
@@ -1607,7 +1701,7 @@ function update(dt){
       r.invincible=1.35;
       burst(r.x,r.y,0,0);
       if(!r.hp){
-        resetItemCompanions();saveBest();hud();release();state='over';show('비행 종료','점수 '+r.score+' · 최고 '+best,'다시 하기');return;
+        resetBombEffects();resetItemCompanions();saveBest();hud();release();state='over';show('비행 종료','점수 '+r.score+' · 최고 '+best,'다시 하기');return;
       }
     }
   }
@@ -1659,7 +1753,7 @@ function update(dt){
 }
 function burst(x,y,power,points,color=shotColors[power],effect){
   const heavy=effect==='heavy'||points>=450;
-  const destroyed=heavy||effect==='normal'||effect==='shield';
+  const destroyed=heavy||effect==='normal'||effect==='shield'||effect==='bomb';
   const reduced=reducedMotion.matches;
   const life=reduced?.19:heavy?.58:destroyed?.36:effect==='hit'?.15:.28;
   const count=heavy?(reduced?6:12):destroyed?3+Math.floor(Math.random()*3):effect==='pickup'?9:3+power*2;
@@ -1670,7 +1764,7 @@ function burst(x,y,power,points,color=shotColors[power],effect){
       spin:(i%2?-1:1)*(4+Math.random()*8),size:(heavy?4:2)+i%3};
   });
   if(run.sparks.length>=maxBursts)run.sparks.shift();
-  const sparks={x,y,t:life,life,color,particles,points,destroyed,heavy};
+  const sparks={x,y,t:life,life,color,particles,points,destroyed,heavy,bomb:effect==='bomb'};
   run.sparks.push(sparks);
   return sparks;
 }
@@ -2088,7 +2182,7 @@ function paint(){
       continue;
     }
     const elapsed=s.life-s.t,fade=Math.min(1,s.t*5);
-    if(s.heavy&&!reducedMotion.matches){
+    if((s.heavy||s.bomb)&&!reducedMotion.matches){
       softRing(s.x,s.y,15+elapsed*105,7,s.color,fade*.65);
     }
     if(elapsed<(s.destroyed?.075:.055)){
@@ -2122,13 +2216,30 @@ function paint(){
       ctx.fillStyle='#ae538e';ctx.fillRect(b.x-b.vx*.033-1,b.y-9,3,4);
     }
   }
-  if(run.bombTime>0&&!reducedMotion.matches){
+  if(run.bombTime>0){
+    const age=bombDuration-run.bombTime;
     const {x,y}=run.bombOrigin;
-    const progress=1-run.bombTime/bombDuration;
-    const radius=54+progress*680,alpha=(1-progress)*.8;
-    softRing(x,y,radius,8,'#fff0d6',alpha);
-    softRing(x,y,radius-18,9,'#ffd377',alpha);
-    softRing(x,y,radius-38,10,'#d5aaff',alpha);
+    const reduced=reducedMotion.matches;
+    const reach=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+44;
+    if(!reduced){
+      for(let i=0;i<3;i++){
+        const progress=(age-i*.033)/(.5-i*.033);
+        if(progress>=0&&progress<1){
+          const width=14+i*3;
+          softRing(x,y,width+1+progress*reach,width,itemColors.bomb,(1-progress)*.66);
+        }
+      }
+    }
+    if(age<.22){
+      ctx.globalAlpha=(1-age/.22)*.78;
+      ctx.fillStyle=itemColors.bomb;
+      for(const dot of run.bombDots){
+        const offset=age*35;
+        ctx.fillRect(dot.x-offset,dot.y-offset*.6,2,2);
+        ctx.fillRect(dot.x+offset,dot.y+offset*.6,2,2);
+      }
+      ctx.globalAlpha=1;
+    }
   }
   if(run.pickupRing>0){
     const {x,y,color}=run.pickupOrigin;
@@ -2155,11 +2266,11 @@ function paint(){
       ctx.fillRect(run.x-2,run.y-29,4,14);
     }
   }
-  const showWings=run.support>0&&(!run.escort||run.boss);
+  const showWings=run.support>0&&!run.escort;
   if(showWings){
     for(const [i,id] of run.wings.entries())drawCompanion(wingX(i),run.y+3,companions[id]);
   }
-  for(const [i,id] of run.escorts.entries()){
+  for(const [i,id] of run.escorts.slice(0,visibleItemCount()).entries()){
     const x=itemCompanionX(i);
     const y=itemCompanionY(x);
     drawCompanion(x,y,companions[id]);
@@ -2179,16 +2290,35 @@ function paint(){
   if(run.pickup?.time>0){
     const {text,color,time,duration}=run.pickup;
     ctx.fillStyle=color;ctx.textAlign='center';ctx.font=duration?'bold 21px system-ui':'bold 15px system-ui';
-    const margin=Math.min(W/2,Math.ceil(ctx.measureText(text).width/2)+8);
+    const lines=text.split('\n');
+    const margin=Math.min(W/2,Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width))/2)+8);
     const x=clamp(run.x,margin,W-margin),y=run.y-43-(duration&&!reducedMotion.matches?(duration-time)*21:0);
     ctx.strokeStyle='#2d1c43';ctx.lineWidth=4;
-    ctx.strokeText(text,x,y);ctx.fillText(text,x,y);
+    lines.forEach((line,i)=>{
+      const baseline=y-(lines.length-1-i)*23;
+      ctx.strokeText(line,x,baseline);ctx.fillText(line,x,baseline);
+    });
   }
   ctx.restore();
   paintCombatNotices();
   if(run.bombTime>0){
-    ctx.save();ctx.fillStyle='#ffe5ad';ctx.strokeStyle='#352348';
-    ctx.font='bold 30px system-ui';ctx.textAlign='center';ctx.lineWidth=5;
+    const age=bombDuration-run.bombTime;
+    ctx.save();
+    if(!reducedMotion.matches){
+      if(age<.06){
+        ctx.fillStyle='rgba(255,193,111,.16)';
+        ctx.fillRect(0,0,W,H);
+      }
+      if(age<.23){
+        ctx.globalAlpha=.52*(1-age/.23);
+        ctx.strokeStyle='#ffca72';ctx.lineWidth=12;
+        ctx.strokeRect(2,2,W-4,H-4);
+      }
+    }
+    ctx.globalAlpha=Math.min(1,run.bombTime*8);
+    ctx.fillStyle='#ffe5ad';ctx.strokeStyle='#352348';
+    const pop=reducedMotion.matches?0:Math.max(0,1-Math.abs(age-.10)/.16);
+    ctx.font='bold '+(30+Math.round(pop*15))+'px system-ui';ctx.textAlign='center';ctx.lineWidth=5;
     ctx.strokeText('달빛 폭탄!',W/2,H*.56);ctx.fillText('달빛 폭탄!',W/2,H*.56);
     ctx.restore();
   }
@@ -2216,11 +2346,11 @@ get('action').onclick=()=>{
       setWings([run.selected,others[Math.floor(Math.random()*others.length)]]);
       run.stage=rescueStage+1;
     }else{
+      resetCombatEffects();
+      run.drops=[];run.pickup=null;
       run.score=run.escapeCheckpoint?.score??run.rescueScore;
       run.bombs=run.escapeCheckpoint?.bombs??run.rescueBombs;
       Object.assign(run,snapshotItemCompanions(run.escapeCheckpoint?.companions??run.rescueCompanions));
-      run.special=snapshotSpecial(run.escapeCheckpoint?.special??null);
-      run.specialNotice=run.escapeCheckpoint?.specialNotice??0;
     }
     wave();state='playing';get('overlay').hidden=true;hud();focusBoard();
     resumeGameAudio();
@@ -2328,6 +2458,7 @@ function frame(now){
     }
     const held=reducedMotion.matches?0:Math.min(dt,run.hitStop||0);
     run.hitStop=held?Math.max(0,run.hitStop-held):0;
+    advanceBomb(dt);
     if(dt>held)update(dt-held);
     if(state!=='ending'){
       paint();

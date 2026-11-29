@@ -45,7 +45,7 @@ const save = () => {
     localStorage.setItem(storageKey, JSON.stringify(record));
   } catch {}
 };
-let state, frameId, lastTime, pointer, audio, toastTimer;
+let state, frameId, lastTime, pointer, audio;
 const fallTimes = [910,660,500,400,340,290,255,225,200,180];
 const finishLines = 60;
 const fallInterval = level => fallTimes[level-1];
@@ -85,11 +85,10 @@ function spawn() {
   }
 }
 function grounded() { return !valid({...state.active, y:state.active.y + 1}); }
-function toast(message) {
-  clearTimeout(toastTimer);
+function toast(message, duration = 1450) {
   get('notice').textContent = message;
   get('notice').hidden = false;
-  toastTimer = setTimeout(() => get('notice').hidden = true, 1450);
+  state.toastUntil = performance.now()+duration;
 }
 const clips = {drop:"assets/blocks/soft-drop.wav",land:"assets/blocks/land.wav",hard:"assets/blocks/hard-land.wav",clear:"assets/blocks/clear.wav"};
 const clearClips = ["assets/blocks/clear-1.wav","assets/blocks/clear-2.wav","assets/blocks/clear-3.wav","assets/blocks/clear-4.wav"];
@@ -291,7 +290,6 @@ function start(lesson = !record.learned, level = 1) {
   sound([]);
   lastSoftDrop = -Infinity;
   cancelAnimationFrame(frameId);
-  clearTimeout(toastTimer);
   pointer = null;
   clearChargeFlights();
   canvas.classList.remove('sb-shake','sb-shake-small','sb-shake-big');
@@ -321,7 +319,6 @@ function start(lesson = !record.learned, level = 1) {
 function leave() {
   if (state.mode !== 'lesson') remember();
   cancelAnimationFrame(frameId);
-  clearTimeout(toastTimer);
   clearChargeFlights();
   pointer = null;
   shell.hidden = true;
@@ -373,14 +370,25 @@ function updateDanger() {
   field.classList.toggle('sb-danger',state.board.slice(0,5).some(row => row.some(Boolean)));
   const attack = state.attacks[0];
   const warning = get('attack');
-  warning.textContent = attackWarning();
-  warning.hidden = !attack;
   const imminent = !!attack && attack.at-state.placements <= 1;
+  if (attack && (state.previewedAttack !== attack || (imminent && state.warnedAttack !== attack))) {
+    state.previewedAttack = attack;
+    state.attackUntil = performance.now()+1200;
+  }
+  warning.textContent = attackWarning();
   warning.classList.toggle('sb-imminent',imminent);
   if (imminent && state.warnedAttack !== attack) {
     state.warnedAttack = attack;
     sound([147]);
   }
+  drawNotices(state.effectsPausedAt ?? performance.now());
+}
+function drawNotices(now) {
+  const warning = get('attack');
+  const remaining = (state.attackUntil ?? 0)-now;
+  warning.hidden = state.mode === 'ended' || !state.attacks.length || remaining <= 0;
+  if (!warning.hidden) warning.style.opacity = reducedMotion.matches ? 1 : Math.min(1,remaining/300);
+  get('notice').hidden = (state.toastUntil ?? 0)<=now;
 }
 function fullRows(board) {
   return board.flatMap((row,y) => row.every(Boolean) ? [y] : []);
@@ -429,7 +437,7 @@ function riseDue() {
   if (risen) {
     state.riseAt = performance.now();
     state.riseRows = risen;
-    toast('별먼지 바닥 +'+risen+'줄'+(state.attacks.length ? ' · '+attackWarning() : ''));
+    toast('별먼지 바닥 +'+risen+'줄',1000);
     if (!record.muted && audio?.state === 'running') {
       const time = audio.currentTime;
       clearTone(time,95,55,.28,.23,'triangle');
@@ -1550,8 +1558,8 @@ function draw(now) {
 function tick(now) {
   const resized = layoutPending;
   if (resized) updateLayout();
-  if (state.mode === 'paused' && (state.power || state.powerEffect)) {
-    if (resized) draw(state.powerPausedAt);
+  if (state.mode === 'paused') {
+    if (resized) draw(state.effectsPausedAt);
     frameId = requestAnimationFrame(tick);
     return;
   }
@@ -1597,6 +1605,7 @@ function tick(now) {
     state.active = flying.target;
     locked(true,flying.distance);
   }
+  drawNotices(now);
   draw(now);
   frameId = requestAnimationFrame(tick);
 }
@@ -1627,12 +1636,7 @@ function pause(exit = false) {
   if (state.mode === 'lesson') { if(exit) leave(); return; }
   if (state.mode !== 'play' && state.mode !== 'power') return;
   state.effectsPausedAt = performance.now();
-  if (state.power) {
-    state.powerPausedAt = state.effectsPausedAt;
-    state.power.remaining = Math.max(0,state.power.until-state.powerPausedAt);
-  } else if (state.powerEffect) {
-    state.powerPausedAt = state.effectsPausedAt;
-  }
+  if (state.power) state.power.remaining = Math.max(0,state.power.until-state.effectsPausedAt);
   state.mode = 'paused';
   pointer = null;
   panel(exit?'오락실로 돌아갈까요?':'잠깐 쉬어요', '점수 ' + state.score + ' · 콤보 ' + state.combo, '계속하기', '기록 남기고 나가기');
@@ -1794,19 +1798,18 @@ get('primary').onclick = () => {
     lastTime = performance.now();
     const effectsPausedFor = lastTime-state.effectsPausedAt;
     if (state.clearEffect) state.clearEffect.visualStart += effectsPausedFor;
-    if (state.impact) state.impact.start += effectsPausedFor;
-    if (state.levelEffect) state.levelEffect.start += effectsPausedFor;
+    for (const effect of new Set([state.impact,state.levelEffect,state.flash,state.powerEffect,
+        state.quadEffect,state.readyEffect,state.dropFlight,state.motion,...state.chargeFlights])) {
+      if (effect && Number.isFinite(effect.start)) effect.start += effectsPausedFor;
+    }
+    for (const key of ['riseAt','nextPieceAt','attackUntil','toastUntil']) {
+      if (Number.isFinite(state[key])) state[key] += effectsPausedFor;
+    }
     state.effectsPausedAt = null;
     const power = state.power;
     state.mode = power ? 'power' : 'play';
     if (power) {
       power.until = lastTime+power.remaining;
-    }
-    if (power || state.powerEffect) {
-      const pausedFor = lastTime-state.powerPausedAt;
-      const effects = power ? [state.flash,state.quadEffect,state.readyEffect,...state.chargeFlights] : [state.flash];
-      for (const effect of new Set([...effects,state.powerEffect])) if (effect) effect.start += pausedFor;
-      if (state.riseAt) state.riseAt += pausedFor;
     }
     update();
     canvas.focus({preventScroll:true});
