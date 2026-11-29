@@ -20,9 +20,13 @@ button{font:inherit;color:inherit;border:1px solid #9c77ca;border-radius:10px;ba
 #game{height:100%;display:flex;flex-direction:column}
 header{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 6px;font-weight:750;font-size:clamp(11px,3vw,14px);background:#251938}
 header button{padding:5px 7px}#hearts{color:#ff9fc6}#score{color:#ffe195;font-variant-numeric:tabular-nums}
+#game #bomb{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:64px;min-height:44px;padding:4px 8px;background:#f8cf84;color:#302038;font-weight:850;touch-action:manipulation}
+#game #bomb:disabled{background:#2a1b3c;color:#ffdda0;border-color:#82649e;opacity:1}
 #field{position:relative;flex:1;min-height:0}
 #board{width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
 footer{padding:7px 4px calc(7px + env(safe-area-inset-bottom));text-align:center;color:#e5c6ff;background:#211638;font-size:clamp(10px,3vw,13px)}
+#game footer{position:relative;padding-right:72px;font-size:clamp(10px,min(3vw,1.75dvh),13px)}
+#game footer{word-break:keep-all}@media (pointer:coarse),(max-width:440px){#game .mrKeys{display:none}}
 #overlay{position:absolute;inset:0;display:grid;place-items:center;background:#100a20b8;padding:18px}
 .panel{width:100%;max-width:290px;background:#2d1c47;border:2px solid #c79cf6;padding:22px 12px;text-align:center;border-radius:14px}
 .panel h2{margin:0;color:#ffe29a}.panel p{min-height:1.5em;color:#e7cff7;margin:10px 0 16px}
@@ -321,7 +325,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div id="bossHud" hidden><div id="bossName"></div><div id="bossMeter" role="progressbar" aria-label="보스 체력" aria-valuemin="0" aria-valuemax="100"><span id="bossFill"></span></div></div>
 <div id="field"><canvas id="board" tabindex="0" width="360" height="710" aria-label="달토끼 슈팅 플레이 화면"></canvas>
 <div id="overlay" hidden><div class="panel"><h2 id="title"></h2><p id="detail"></p><div id="crew" hidden></div><button id="action"></button><button id="finish" hidden>기록 남기고 종료</button></div></div></div>
-<footer><div id="mission"></div><span id="weapon"></span> · 방향키 · WASD · 드래그</footer>
+<footer><div id="mission"></div><span id="weapon"></span><span class="mrKeys"> · 방향키 · WASD · 드래그</span> <button id="bomb" type="button" aria-keyshortcuts="B" disabled>폭탄 0</button></footer>
 </section>
 
 <section id="sb-game" hidden aria-labelledby="sb-title">
