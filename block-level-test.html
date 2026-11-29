@@ -519,7 +519,7 @@ try{
   if(Array.isArray(saved))for(const id of saved)if(Number.isInteger(id)&&id>=0&&id<5)perfectRescues.add(id);
 }catch{}
 const rescueNames=['솜이','레미','블루','민티','루나','용기별'];
-const supportNames=['3방향','집중탄','쌍발','속사','교차탄'];
+const supportNames=['3방향','집중탄','쌍발','유도탄','교차탄'];
 const clearKey='moonlight-arcade.campaign-clear.v1';
 let cleared=false,mode=0;
 try{cleared=localStorage.getItem(clearKey)==='1';}catch{}
@@ -562,7 +562,7 @@ const companions=[
   {name:'솜이',color:'#ffaddb',length:19,width:5,shape:'diamond',lanes:[[-7,-90],[0,0],[7,90]]},
   {name:'레미',color:'#ffe375',length:45,width:8,shape:'arrow',lanes:[[0,0]]},
   {name:'블루',color:'#8fd6ff',length:27,width:4,shape:'diamond',lanes:[[-7,-25],[7,25]]},
-  {name:'민티',color:'#8df2e3',length:16,width:4,lanes:[[0,0]],cadence:.30},
+  {name:'민티',color:'#8df2e3',length:16,width:4,lanes:[[0,0]],cadence:.54,shotOptions:{homing:true,damage:1}},
   {name:'루나',color:'#ffd3a6',length:32,width:5,lanes:[[-9,20],[9,-20]],cadence:.52}
 ];
 const maxPower=weapons.length-1;
@@ -1541,12 +1541,12 @@ function itemCompanionY(x){
   return run.y+3+(overlapsWing?-34:0);
 }
 function resetItemCompanions(){
-  Object.assign(run,{escorts:[],escortShots:[],escortHealth:[],escortContacts:[],friendship:0,lastSpecial:-1,special:null,specialNotice:0});
+  Object.assign(run,{escorts:[],escortOrder:[],escortShots:[],escortHealth:[],escortContacts:[],friendship:0,lastSpecial:-1,special:null,specialNotice:0});
   run.drops=run.drops.filter(d=>d.type!=='companion');
 }
 function snapshotItemCompanions(source=run){
-  const {escorts,escortShots,escortHealth,friendship,lastSpecial}=source;
-  return {escorts:[...escorts],escortShots:[...escortShots],escortHealth:[...escortHealth],
+  const {escorts,escortOrder=escorts,escortShots,escortHealth,friendship,lastSpecial}=source;
+  return {escorts:[...escorts],escortOrder:[...escortOrder],escortShots:[...escortShots],escortHealth:[...escortHealth],
     escortContacts:escorts.map(()=>new Set()),friendship,lastSpecial};
 }
 function snapshotSpecial(special){
@@ -1571,15 +1571,21 @@ function collectCompanion(id){
     message=r.shield?'+300':'보호막!';
     r.shield=true;
     addScore(300);
-  }else if(r.escorts.length===2){
-    r.friendship=Math.min(friendshipGoal,r.friendship+friendshipGoal*.4);
-    addScore(300);
-    message='우정 보너스!';
   }else{
-    r.escortShots.push(r.escorts.length*.24);
-    r.escorts.push(id);
-    r.escortHealth.push(escortBlocks);
-    r.escortContacts.push(new Set());
+    let newSlot=r.escorts.length;
+    if(newSlot===2){
+      const oldest=r.escortOrder.shift();
+      if(r.lastSpecial===oldest)r.lastSpecial=id;
+      newSlot=r.escorts.indexOf(oldest);
+      const x=itemCompanionX(newSlot);
+      burst(x,itemCompanionY(x),0,0,companions[oldest].color,'hit');
+      message=companions[oldest].name+' → '+friend.name+' 교대!';
+    }
+    r.escorts[newSlot]=id;
+    r.escortOrder.push(id);
+    r.escortShots[newSlot]=newSlot*.24;
+    r.escortHealth[newSlot]=escortBlocks;
+    r.escortContacts[newSlot]=new Set();
   }
   itemPickup(message,friend.color);
 }
@@ -1604,11 +1610,12 @@ function hitItemCompanions(){
     }
     if(!hits)continue;
     r.escortHealth[i]-=hits;
-    const friend=companions[r.escorts[i]];
+    const id=r.escorts[i],friend=companions[id];
     burst(x,y,0,0,'#fff0b9','hit');
     combatSound('escortBlock');
     if(r.escortHealth[i]>0)continue;
     r.escorts.splice(i,1);
+    r.escortOrder.splice(r.escortOrder.indexOf(id),1);
     r.escortShots.splice(i,1);
     r.escortHealth.splice(i,1);
     r.escortContacts.splice(i,1);
@@ -1629,7 +1636,7 @@ function wingSupport(dt){
       if(r.wingShots[i]>0)continue;
       const friend=companions[id];
       r.wingShots[i]=wingCadence(friend,r.wings.length);
-      launch(friend,wingX(i),r.y-10);
+      launch(friend,wingX(i),r.y-10,friend.shotOptions);
     }
   }
   if((boosted&&r.wings.length)||r.escort?.result)return;
@@ -1639,7 +1646,7 @@ function wingSupport(dt){
     const friend=companions[id];
     r.escortShots[i]=wingCadence(friend,r.escorts.length);
     const x=itemCompanionX(i);
-    launch(friend,x,itemCompanionY(x)-13);
+    launch(friend,x,itemCompanionY(x)-13,friend.shotOptions);
   }
 }
 function chargeFriendship(){
@@ -1712,6 +1719,17 @@ function impact(hold,strength,flash=0){
     run.heavyShake=.22;run.shakeStrength=strength;
     if(flash)run.bossFlash=flash;
   }
+}
+function canHomeOn(r,s,target){
+  if(!target||target.dead||target.hp<=0||target.y>=s.y)return false;
+  if(target===r.boss)return target.open;
+  if(target===r.satellite)return r.boss?.hp>0;
+  if(target.y<=0||(target.phase==='breakthrough'&&!target.entered))return false;
+  if(target.phase==='escort')return activeTarget(target);
+  if(target.phase==='extra'&&(target.kind==='leader'||target.kind==='rear')){
+    return target.shieldHp>0||target.open;
+  }
+  return true;
 }
 function hitEnemy(r,s,target){
   if(target.dead)return;
@@ -1987,9 +2005,20 @@ function update(dt){
   for(const s of r.shots){
     if(s.homing){
       const side=r.satellite;
-      const target=side?.hp>0&&side.y<s.y&&Math.abs(side.x-s.x)<100
-        ? side : r.boss?.hp>0?r.boss:r.enemies.find(e=>!e.dead&&e.y<s.y);
-      if(target)s.vx=clamp((target.x-s.x)*4,-200,200);
+      let target;
+      if(s.style===companions[3]){
+        let nearest=Infinity;
+        for(const enemy of [side,r.boss,...r.enemies]){
+          if(!canHomeOn(r,s,enemy))continue;
+          const distance=(enemy.x-s.x)**2+(enemy.y-s.y)**2;
+          if(distance>=nearest)continue;
+          nearest=distance;
+          target=enemy;
+        }
+      }else if(canHomeOn(r,s,side)&&Math.abs(side.x-s.x)<100)target=side;
+      else if(canHomeOn(r,s,r.boss))target=r.boss;
+      else target=r.enemies.find(e=>canHomeOn(r,s,e));
+      s.vx=target?clamp((target.x-s.x)*4,-200,200):0;
     }
     s.prevX=s.x;s.prevY=s.y;
     if(s.ray){s.y=-30;s.dead=true;}
