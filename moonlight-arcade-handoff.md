@@ -226,3 +226,4 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 창의 제안(사용자 미선택): 5명 구출 시 최종 보스 합동 공격, 아슬아슬 피하면 보너스.
 - 폰 확인: 최종 보스 난이도, 동료 무적, 경고 표시, +1 아이템 크기, 메인 버튼.
 - 다음 버전은 1.48. 별빛 블록 창과 같이 일하면 버전 번호는 한 창만 맡기.
+- 1.48 (2026-12-02): 메인 슈팅 아이콘(assets/home/v3-icon-shooting.png)을 게임 속 토끼(player-base.png)로 다시 만듦(옛 그림은 토끼가 눌리고 귀가 짧았음, 백업 review/v3-icon-shooting-old.png). 메인 버튼 박스 크기는 원래대로(사용자: 박스만 커지는 건 싫음). 대장 플레이 첫 미리 보기 사진도 바꿔 올림(daejang-play 캐시 v5). → 다음 버전은 1.49.
