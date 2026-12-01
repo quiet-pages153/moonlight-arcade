@@ -50,7 +50,7 @@ const difficultyBests=bestKeys.map(key=>{
 const pressure=[
   {speed:0,interval:0,opening:0,extraEvery:4,bossHp:[17,33,10]},
   {speed:.23,interval:.24,opening:.49,extraEvery:3,bossHp:[24,44,15]},
-  {speed:.38,interval:.36,opening:.72,extraEvery:2,bossHp:[31,54,20]}
+  {speed:.38,interval:.36,opening:.72,extraEvery:1,bossHp:[31,54,20]} // 1.40: 휘어지는 탄 매번(2→1)
 ];
 const albumKey='moonlight-arcade.rescue.v1';
 const unlocked=new Set();
@@ -191,6 +191,14 @@ function enemyFlashing(enemy){
 }
 function enemySprite(image,enemy,width,height){
   if(enemy.tough){width*=1.2;height*=1.2;}else if(enemy.fragile){width*=.86;height*=.86;}
+  if(enemy.splitter){
+    // 분열 몹 표시: 분홍 겹 고리(채운 면)
+    ctx.save();ctx.globalAlpha=.42;ctx.fillStyle='#ff7fc8';
+    ctx.beginPath();ctx.arc(enemy.x,enemy.y,width*.62,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=.5;ctx.fillStyle='#2a0f3d';
+    ctx.beginPath();ctx.arc(enemy.x,enemy.y,width*.48,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
   if(!enemyFlashing(enemy)||!image.complete||!image.naturalWidth){
     drawSprite(ctx,image,enemy.x,enemy.y,width,height);return;
   }
@@ -1022,11 +1030,15 @@ function variedMob(enemy){
   const roll=Math.random();
   if(roll<.1){enemy.fragile=true;enemy.hp=1;}
   else if(roll<.2){enemy.tough=true;enemy.hp=Math.max(enemy.hp+1,Math.round(enemy.hp*1.3));}
+  // 1.40 (사용자 지시): 어려움은 몹 체력을 낮추되(regularEnemyHp에서 +20% 뺌), 각 전투 몹의 20%는 지금의 높은 체력(×1.2 올림)
+  if(run.mode===2&&!enemy.fragile&&!enemy.tough&&Math.random()<.2/.8)enemy.hp=Math.ceil(enemy.hp*mobHpBoost);
+  if(run.mode===2&&!enemy.fragile&&Math.random()<splitChance)enemy.splitter=true;
   return enemy;
 }
 function regularEnemyHp(base,index){
   // Spread whole HP across the formation so a 1 HP enemy doesn't always take two hits.
-  const boosted=base*enemyDurability*mobHpBoost;
+  // 1.40: 어려움은 +20% 체력을 빼서 잘 터지게(단단함 대신 특징으로 어렵게)
+  const boosted=base*enemyDurability*(run.mode===2?1:mobHpBoost);
   return Math.round((index+1)*boosted)-Math.round(index*boosted);
 }
 const transferSize=Math.round(20*enemyDurability);
@@ -1390,6 +1402,25 @@ function updateIntruders(){
     r.enemies.push({x,y,phase:'intruder',row:i,hp:i%2+1,
       vx:side?group.side*228:0,vy:side?0:rear?-235:275,
       fires:r.clock+(rear?.62:.55)+i*.1});
+  }
+}
+// 1.40 (사용자 선택): 보통·어려움 난이도 특징
+// 복수탄: 적이 터질 때 토끼 쪽으로 작은 탄(보통 20% 1발, 어려움 75% 1발·큰 적은 3발). 토끼와 90px 이상 떨어진 적만.
+// 분열: 어려움에서 일부 적이 터지면 작은 적 2마리로 나뉘어 양옆 아래로 흩어짐(웨이브 종료는 막지 않음).
+const revengeChance=[0,.2,.75],splitChance=.15;
+function difficultyKillEffects(t){
+  const r=run;
+  if(!r.mode||t.phase==='escort'||t.phase==='shadowMinion'||t.kind==='leader'||t.kind==='plate'||t.kind==='rear')return;
+  if(t.y<r.y-90&&Math.random()<revengeChance[r.mode]){
+    const spread=r.mode===2&&t.tough?[-.24,0,.24]:[0];
+    const aim=Math.atan2(r.x-t.x,r.y-t.y),speed=165+10*r.area;
+    for(const offset of spread)addBullet({x:t.x,y:t.y+8,vx:Math.sin(aim+offset)*speed,vy:Math.cos(aim+offset)*speed});
+  }
+  if(t.splitter&&!t.split){
+    for(const side of [-1,1]){
+      r.enemies.push({x:t.x+side*8,y:t.y,phase:'intruder',row:0,hp:1,split:true,fragile:true,
+        vx:side*(105+Math.random()*40),vy:120+Math.random()*40,fires:r.clock+.7});
+    }
   }
 }
 function moveIntruder(e,dt){
@@ -2221,6 +2252,7 @@ function hitEnemy(r,s,target){
     if(r.scorePopups.length>=maxBursts)r.scorePopups.shift();
     r.scorePopups.push({x:target.x,y:target.y,points,t:scorePopupDuration,heavy});
   }
+  if(!s.bomb)difficultyKillEffects(target);
   if(target.phase==='intruder')return;
   r.defeated++;
   const dropPosition=s.bomb?{x:clamp(target.x,22,W-22),y:clamp(target.y,0,r.y-22)}:target;
@@ -2389,7 +2421,8 @@ function formationAttack(speed){
   const shooters=preferred.length?preferred:firing;
   const e=shooters[Math.floor(Math.random()*shooters.length)];
   r.enemyTimer=enemyFireInterval*(e.entry?1.3:1)*
-    Math.max(r.mode===2?.65:.51,1.13-Math.max(0,r.area-2)*.055-pressure[r.mode].interval);
+    Math.max(r.mode===2?.65:.51,1.13-Math.max(0,r.area-2)*.055-pressure[r.mode].interval)*
+    (r.mode?.9:1); // 1.40: 보통·어려움은 조준탄을 10% 더 자주
   const vy=210*speed;
   const target=pair&&f.crossfire&&preferred.length?f.crossfire:r;
   const vx=r.level>=2?clamp((target.x-e.x)*vy/(target.y-e.y),-170,170):0;
@@ -2406,6 +2439,13 @@ function formationAttack(speed){
       else addBullet(bullet);
     });
   }else fireFormationVolley(e.x,e.y+10,vx,vy,straightVolley);
+  // 1.40: 어려움은 세 번에 한 번 다른 적이 느린 5갈래 부채꼴 탄을 함께 쏨
+  if(r.mode===2&&r.volleyCount%3===0&&firing.length>1){
+    const other=firing.filter(x=>x!==e)[Math.floor(Math.random()*(firing.length-1))];
+    const aim=Math.atan2(r.x-other.x,Math.max(30,r.y-other.y)),fan=150*speed/enemyBulletSpeed*.85;
+    for(const offset of [-.5,-.25,0,.25,.5])
+      addBullet({x:other.x,y:other.y+10,vx:Math.sin(aim+offset)*fan,vy:Math.cos(aim+offset)*fan});
+  }
 }
 function update(dt){
   const r=run;
@@ -2523,10 +2563,15 @@ function update(dt){
   if(!r.breakthrough)formationAttack(speed);
   releaseMeteor(speed);
   const formation=r.enemies.filter(e=>e.phase==='formation'&&e.y>0&&!e.entry);
-  if(r.diveTimer<=0&&r.area>=2&&formation.length&&!r.enemies.some(e=>e.phase==='warning'||e.phase==='dive')){
-    r.diveTimer=Math.max(2.4,4.6-(r.area-2)*.2);
-    const e=formation[Math.floor(Math.random()*formation.length)];
-    e.phase='warning';e.time=0;
+  // 1.40 돌격대: 쉬움은 그대로(2구역부터 1마리), 보통은 1구역부터 조금 더 자주 1마리, 어려움은 자주 2~3마리가 한꺼번에
+  const diveFromArea=r.mode?1:2;
+  if(r.diveTimer<=0&&r.area>=diveFromArea&&formation.length&&!r.enemies.some(e=>e.phase==='warning'||e.phase==='dive')){
+    r.diveTimer=r.mode===2?Math.max(1.9,3.3-(r.area-1)*.2):r.mode===1?Math.max(2.2,4.0-(r.area-1)*.2):Math.max(2.4,4.6-(r.area-2)*.2);
+    const divers=r.mode===2?Math.min(formation.length,2+Number(r.area>=3)):1;
+    for(let i=0;i<divers;i++){
+      const e=formation.splice(Math.floor(Math.random()*formation.length),1)[0];
+      e.phase='warning';e.time=-i*.12;
+    }
   }
   let bombCleared=false;
   if(r.bombPending){
