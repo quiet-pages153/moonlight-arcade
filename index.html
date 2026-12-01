@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script src="js/version.js?v=1.31"></script>
+<script src="js/version.js?v=1.32"></script>
 <script>
 (function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
 if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
@@ -21,12 +21,22 @@ button{font:inherit;color:inherit;border:1px solid #9c77ca;border-radius:10px;ba
 #game{height:100%;display:flex;flex-direction:column}
 header{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 6px;font-weight:750;font-size:clamp(11px,3vw,14px);background:#251938}
 header button{padding:5px 7px}#hearts{color:#ff9fc6}#score{color:#ffe195;font-variant-numeric:tabular-nums}
-#game #bomb{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:64px;min-height:44px;padding:4px 8px;background:#f8cf84;color:#302038;font-weight:850;touch-action:manipulation}
-#game #bomb:disabled{background:#2a1b3c;color:#ffdda0;border-color:#82649e;opacity:1}
+#game #bomb{position:relative;width:68px;height:68px;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,#fff2c6,#ffe1a0 65%,#edb768);color:#7e4d37;box-shadow:inset 0 -4px #c78343,0 0 14px #ffda8066;font-weight:950;touch-action:manipulation}
+#game #bomb svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#game .bombCount{position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#39234e;color:#ffe4aa;box-shadow:0 0 0 2px #ffe1a0;font-size:18px;font-variant-numeric:tabular-nums}
+#game #bomb:disabled{background:#71538e;color:#d5b6ed;box-shadow:inset 0 -4px #523966}
+#game #bomb:disabled .bombCount{box-shadow:0 0 0 2px #a589bf}
+#game #bomb:disabled .bombSpark{visibility:hidden}
+#game #bomb:active:not(:disabled){transform:translateY(3px)}
+@media (prefers-reduced-motion:no-preference){
+  #game #bomb:not(:disabled){animation:moonBombGlow 2.4s ease-in-out infinite}
+  @keyframes moonBombGlow{50%{box-shadow:inset 0 -4px #c78343,0 0 19px 4px #ffda8070}}
+}
 #field{position:relative;flex:1;min-height:0}
 #board{width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
 footer{padding:7px 4px calc(7px + env(safe-area-inset-bottom));text-align:center;color:#e5c6ff;background:#211638;font-size:clamp(10px,3vw,13px)}
-#game footer{position:relative;padding-right:72px;font-size:clamp(10px,min(3vw,1.75dvh),13px)}
+#game footer{display:grid;grid-template-columns:minmax(0,1fr) 68px;align-items:center;gap:12px;padding:10px 10px calc(10px + env(safe-area-inset-bottom)) 4px;font-size:clamp(10px,min(3vw,1.75dvh),13px)}
+#game .mrStatus{overflow-wrap:anywhere}
 #game footer{word-break:keep-all}@media (pointer:coarse),(max-width:440px){#game .mrKeys{display:none}}
 #overlay{position:absolute;inset:0;display:grid;place-items:center;background:#100a20b8;padding:18px}
 .panel{width:100%;max-width:290px;background:#2d1c47;border:2px solid #c79cf6;padding:22px 12px;text-align:center;border-radius:14px}
@@ -339,7 +349,18 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div id="bossHud" hidden><div id="bossName"></div><div id="bossMeter" role="progressbar" aria-label="보스 체력" aria-valuemin="0" aria-valuemax="100"><span id="bossFill"></span></div></div>
 <div id="field"><canvas id="board" tabindex="0" width="360" height="710" aria-label="달토끼 슈팅 플레이 화면"></canvas>
 <div id="overlay" hidden><div class="panel"><h2 id="title"></h2><p id="detail"></p><div id="crew" hidden></div><button id="action"></button><button id="finish" hidden>기록 남기고 종료</button></div></div></div>
-<footer><div id="mission"></div><span id="weapon"></span><span class="mrKeys"> · 방향키 · WASD · 드래그</span> <button id="bomb" type="button" aria-keyshortcuts="B" disabled>폭탄 0</button></footer>
+<footer>
+  <div class="mrStatus"><div id="mission"></div><span id="weapon"></span><span class="mrKeys"> · 이동 방향키·WASD·드래그 · 폭탄 스페이스·Z·X·B</span></div>
+  <button id="bomb" type="button" aria-label="폭탄 0개" aria-keyshortcuts="Space Z X B" disabled>
+    <svg viewBox="0 0 68 68" aria-hidden="true">
+      <path fill="currentColor" opacity=".25" d="M13 24h8v3h3v5h-3v3h-8v-3h-3v-5h3zm20 20h7v7h-7zm-10-3h4v4h-4z"/>
+      <path fill="currentColor" d="M24 33h4v5h-4zm15 0h4v5h-4zm-9 6h7v2h-7zm1 2h5v2h-5z"/>
+      <path fill="#765142" d="M44 17h-5v-5h5V8h5V4h4v7h-5v3h-4z"/>
+      <path class="bombSpark" fill="#fff0b2" stroke="#7e4d37" stroke-width="1.5" d="M55 1l2 4 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+    </svg>
+    <span class="bombCount" aria-hidden="true">0</span>
+  </button>
+</footer>
 </section>
 
 <section id="sb-game" hidden aria-labelledby="sb-title">
@@ -396,8 +417,8 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="soundButtons"><button id="soundMute" type="button">음소거</button><button id="vibrationToggle" aria-pressed="true" type="button">진동 켬</button><button id="soundDone" type="button">닫기</button></div>
 </dialog>
 </main>
-<script src="js/arcade-home.js?v=1.31"></script>
-<script src="js/firework-bank.js?v=1.31"></script>
-<script src="js/moon-rabbit.js?v=1.31"></script>
-<script src="js/starlight-blocks.js?v=1.31"></script>
+<script src="js/arcade-home.js?v=1.32"></script>
+<script src="js/firework-bank.js?v=1.32"></script>
+<script src="js/moon-rabbit.js?v=1.32"></script>
+<script src="js/starlight-blocks.js?v=1.32"></script>
 </html>
