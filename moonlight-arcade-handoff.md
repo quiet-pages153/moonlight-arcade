@@ -169,3 +169,11 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 처치 소리(사용자가 review/처치소리고르기.html 에서 H 선택): 기존 '딱' 잡음 3개(killNoise·shotClick·killBursts)만 ×0.45(killCrack), 나머지 기존 소리 그대로 + playRoundBoom(찌그러뜨린 삼각파 230→78Hz 두 개 + 130~560Hz 잡음, 0.3초, 리미터 우회 boomBus .5×효과음량/78, 1.8kHz 저역 통과). 교훈: 폰 스피커는 150Hz 아래를 거의 못 냄 → 낮은 쿵은 배음(300~900Hz)으로 들리게. 짧은 백색 잡음은 '싼 폭죽'처럼 들림.
 - 검수: 자체 검수(코덱스 사용 한도 초과 12/2 16:52까지, 제미나이 무료 한도 429로 반박 검토 못 함). 지운 코드 참조 없음, 반격 중 적탄 삭제·나방 정지, 소리 꺼짐 때 덧소리 없음, 브라우저에서 처치 6번 = 덧소리 6번, 390x844 화면 확인. 시험.html 콘솔의 starlight-blocks onfocus 오류는 옛 시험 페이지 탓.
 - 폰에서 볼 것: 합동 반격 5초 중 쏠 적이 없어 밋밋한지(그러면 반격 때 적 무리 투입), 나방 돌진 난이도, 중간보스 난이도, 처치 소리 크기.
+## 2026-12-01 버전 1.37: 폭탄 멈춤 오류·몹 강화·구출 나방·반격 적 떼·화면 아래 잘림 (사용자 "올려" 허락)
+- 폭탄 멈춤: 1.34에서 10단계 그림을 바꿀 때 goldenStar/goldenStarPoints가 같이 지워져 paintBombStar에서 ReferenceError → 화면 멈춤. 1.32 코드에서 되살림. 정의 안 된 함수 호출 훑기로 다른 누락 없음 확인. 교훈: 그림 함수를 지울 때 다른 곳에서 쓰는지 grep.
+- 사용자 지시 수치: 일반 몹 체력 ×1.2(mobHpBoost, regularEnemyHp), 적 탄속 ×1.05(enemyBulletSpeed 1.13→1.1865, 보스 포함), 몹 수 ×1.15(mobCountBoost, formationSize·breakthroughSize — 드롭 기대값은 formationEnemyCount로 자동 유지).
+- 구출 나방: 체력 ×1.4(mothHpBoost), 구역마다 +2마리 변칙 나방(wildMothCount, isWildMoth·wildMothPoint: 0.55~1.1초마다 새 지점으로 이동, 1.5~2.4초마다 2발, 플레이어보다 80px 이상 위일 때만). 원을 도는 나방 수는 그대로.
+- 합동 반격 5초에 쏠 적이 없던 문제: 0.45초부터 3.2초 동안 10+2×구역 마리 나방 떼가 위에서 흔들리며 내려옴(체력 2, 60점), 반격 끝나면 남은 것 폭발.
+- 끼어들기 경고 화살표 그리기 삭제(사용자 요청, paintIntruderWarning 호출만 뺌, 등장 타이밍 그대로).
+- 화면 아래 잘림: index.html에 --app-h(visualViewport.height) 계산 스크립트, body·main 높이를 100dvh 대신 var(--app-h,100dvh). 390x844에서 main 0~844 확인. 실제 폰 주소창 움직임은 폰 확인 필요.
+- 검수: 자체 검수(코덱스 한도 초과, 제미나이 429). 브라우저에서 폭탄 사용 후 화면 계속 움직임·오류 없음, 반격 중 나방 떼 등장, 변칙 나방 2마리 확인.

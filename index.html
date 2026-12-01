@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script src="js/version.js?v=1.36"></script>
+<script src="js/version.js?v=1.37"></script>
 <script>
 (function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
 if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
@@ -15,8 +15,9 @@ else if(/iPhone|iPad|iPod/i.test(ua)){location.href='kakaotalk://web/openExterna
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
-body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#100c22;color:#fbebff;font-family:system-ui,sans-serif}
-main{position:relative;width:min(100vw,45dvh);height:100dvh;overflow:hidden;background:#16102e;border-inline:1px solid #59457a}
+html{background:#100c22}
+body{margin:0;min-height:var(--app-h,100dvh);display:grid;place-items:center;background:#100c22;color:#fbebff;font-family:system-ui,sans-serif}
+main{position:relative;width:min(100vw,calc(var(--app-h,100dvh)*.45));height:var(--app-h,100dvh);overflow:hidden;background:#16102e;border-inline:1px solid #59457a}
 button{font:inherit;color:inherit;border:1px solid #9c77ca;border-radius:10px;background:#342451;padding:.6em .95em;cursor:pointer}button:focus-visible{outline:3px solid #ffe293}button:disabled{cursor:default}
 #game{height:100%;display:flex;flex-direction:column}
 header{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 6px;font-weight:750;font-size:clamp(11px,3vw,14px);background:#251938}
@@ -285,6 +286,24 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
   #home-update{position:static;align-self:stretch;flex:none}
 }
 </style>
+<script>
+// 1.37: 폰 주소창이 숨었다 나타날 때 100dvh가 실제 보이는 높이와 어긋나 아래가 잘리던 문제 → 실제 보이는 높이로 맞춤
+(function(){
+  var root=document.documentElement,frame=0;
+  function fit(){
+    frame=0;
+    var h=window.visualViewport?window.visualViewport.height:window.innerHeight;
+    if(h>0)root.style.setProperty('--app-h',Math.round(h)+'px');
+    if(window.scrollY)window.scrollTo(0,0);
+  }
+  function soon(){if(!frame)frame=requestAnimationFrame(fit);}
+  fit();
+  window.addEventListener('resize',soon);
+  window.addEventListener('orientationchange',function(){setTimeout(fit,250);});
+  window.addEventListener('pageshow',soon);
+  if(window.visualViewport){visualViewport.addEventListener('resize',soon);}
+})();
+</script>
 <main>
 <section id="home">
 <div class="homeFrame">
@@ -437,8 +456,8 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="soundButtons"><button id="soundMute" type="button">음소거</button><button id="vibrationToggle" aria-pressed="true" type="button">진동 켬</button><button id="soundDone" type="button">닫기</button></div>
 </dialog>
 </main>
-<script src="js/arcade-home.js?v=1.36"></script>
-<script src="js/firework-bank.js?v=1.36"></script>
-<script src="js/moon-rabbit.js?v=1.36"></script>
-<script src="js/starlight-blocks.js?v=1.36"></script>
+<script src="js/arcade-home.js?v=1.37"></script>
+<script src="js/firework-bank.js?v=1.37"></script>
+<script src="js/moon-rabbit.js?v=1.37"></script>
+<script src="js/starlight-blocks.js?v=1.37"></script>
 </html>

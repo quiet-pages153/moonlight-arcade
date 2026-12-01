@@ -19,7 +19,9 @@ const warningDash = [4,5], solidLine = [];
 const combatTimers = ['heavyShake','enemyKillShake','bossFlash','pickupRing','hurtFlash','specialFlash','bossBanner','squadNotice','bombTime'];
 const shipWidths = [44,49,60,73];
 const shotPitches = [0,1,-1,.5].map(semitones=>2**(semitones/12)); // 사용자: 너무 튀면 듣기 싫음 → 1음 안쪽만
-const enemyFireInterval=.77, enemyBulletSpeed=1.13, enemyDurability=1.15, bossDurability=1.30, entryDuration=.70;
+// 1.37 (사용자 지시): 몹 체력 +20%, 적 탄속 +5%, 몹 수 +15%
+const mobHpBoost=1.2, mobCountBoost=1.15;
+const enemyFireInterval=.77, enemyBulletSpeed=1.13*1.05, enemyDurability=1.15, bossDurability=1.30, entryDuration=.70;
 const doubleDamagePowers = [2,4,6,8];
 const dropMilestones = [2,5,8];
 const combatWarning=.8, meteorWarning=.9, meteorSpacing=1.1;
@@ -1006,17 +1008,17 @@ function previousFormationSize(area){
   const previousSize=Math.round(baseFormationSize(area)*(run.mode===0?1.15:1.35));
   return Math.round(previousSize*enemyDurability);
 }
-function formationSize(area){return Math.round(previousFormationSize(area)*1.5);}
+function formationSize(area){return Math.round(previousFormationSize(area)*1.5*mobCountBoost);}
 function regularEnemyHp(base,index){
   // Spread whole HP across the formation so a 1 HP enemy doesn't always take two hits.
-  const boosted=base*enemyDurability;
+  const boosted=base*enemyDurability*mobHpBoost;
   return Math.round((index+1)*boosted)-Math.round(index*boosted);
 }
 const transferSize=Math.round(20*enemyDurability);
 const shieldFormationSize=Math.round(14*enemyDurability);
 const shieldRearSize=shieldFormationSize-6;
 function breakthroughRate(group){return 1+.30*(group-1)/(breakthroughCount-1);}
-function breakthroughSize(group){return Math.round(previousFormationSize(5)*breakthroughRate(group));}
+function breakthroughSize(group){return Math.round(previousFormationSize(5)*breakthroughRate(group)*mobCountBoost);}
 function breakthroughLabel(){return '돌파 '+run.breakthrough.group+'/'+breakthroughCount;}
 function formationEnemyCount(){
   const area=run.area;
@@ -1595,8 +1597,22 @@ function startRescue(){
   const attackInterval=(32-2.5*(r.area-1))/10;
   r.escort={x:W/2,y:157,hp:maxHp,maxHp,attackInterval,nextAttack:attackInterval,
     attackIndex:0,result:'',returns:[]};
-  for(let slot=0;slot<mothCounts[r.area-1];slot++)spawnRescueMoth(slot);
+  for(let slot=0;slot<mothCounts[r.area-1]+wildMothCount;slot++)spawnRescueMoth(slot);
   syncBattleTone();
+}
+// 1.37: 원을 도는 나방 외에 변칙적으로 날아다니는 나방 2마리(구역마다 +2)
+const wildMothCount=2, mothHpBoost=1.4, counterFoeScore=60;
+function isWildMoth(slot){return slot>=mothCounts[run.area-1];}
+function wildMothPoint(m){
+  const r=run;
+  if(!m.wander||r.clock>=m.wander.until){
+    const leftHalf=m.slot%2===0;
+    m.wander={fx:m.x,fy:m.y,at:r.clock,until:r.clock+.55+Math.random()*.55,
+      x:leftHalf?28+Math.random()*(W*.55):W*.45+Math.random()*(W*.55-28),
+      y:96+Math.random()*(H*.42)};
+  }
+  const w=m.wander,t=clamp((r.clock-w.at)/(w.until-w.at),0,1),ease=t*t*(3-2*t);
+  return {x:w.fx+(w.x-w.fx)*ease,y:w.fy+(w.y-w.fy)*ease};
 }
 function mothOrbit(slot){
   const e=run.escort,angle=run.clock*1.05+slot*Math.PI*2/mothCounts[run.area-1]+.45;
@@ -1604,8 +1620,10 @@ function mothOrbit(slot){
 }
 function spawnRescueMoth(slot,returning=false){
   const r=run,side=(slot%2?1:-1)*r.layouts[r.area].side;
-  const position=returning?{x:side<0?-20:W+20,y:r.escort.y+slot*9-12}:mothOrbit(slot);
-  r.enemies.push({...position,slot,phase:'escort',hp:3*enemyDurability,
+  const wild=isWildMoth(slot);
+  const position=returning?{x:side<0?-20:W+20,y:r.escort.y+slot*9-12}
+    :wild?{x:slot%2?W-40:40,y:118}:mothOrbit(slot);
+  r.enemies.push({...position,slot,wild,nextShot:r.clock+1.2+Math.random(),phase:'escort',hp:3*enemyDurability*mothHpBoost,
     action:returning?{kind:'entry',at:r.clock,from:position,side}:null});
 }
 function startMothAttack(e){
@@ -1642,8 +1660,15 @@ function moveRescueMoths(speed){
     e.nextAttack+=e.attackInterval;
   }
   for(const m of r.enemies){
-    const orbit=mothOrbit(m.slot),a=m.action;
-    if(!a){Object.assign(m,orbit);continue;}
+    const orbit=m.wild?wildMothPoint(m):mothOrbit(m.slot),a=m.action;
+    if(!a){
+      Object.assign(m,orbit);
+      if(m.wild&&r.clock>=m.nextShot&&m.y<r.y-80){
+        mothVolley(m,250*speed,[-.16,.16]);
+        m.nextShot=r.clock+1.5+Math.random()*.9;
+      }
+      continue;
+    }
     const age=r.clock-a.at;
     const move=(x,y,t)=>{
       const f=clamp(t,0,1);
@@ -1725,7 +1750,26 @@ function rescueStep(){
     hitEnemy(r,{damage:moth.hp},moth);
     e.chainIndex=(e.chainIndex??0)+1;
   }
+  // 1.37: 합동 반격 동안 쏠 적이 없던 문제 → 나방 떼가 위에서 몰려와 쓸어 낼 수 있게
+  if(e.result==='counter'){
+    const total=10+2*r.area;
+    e.foeIndex??=0;
+    while(e.foeIndex<total&&age>=.45+e.foeIndex*(3.2/total)){
+      const i=e.foeIndex++;
+      const baseX=36+((i*97)%(W-72));
+      r.enemies.push({x:baseX,y:-22,baseX,born:r.clock,vy:105+(i%3)*28,sway:(i%2?1:-1)*(18+(i%4)*6),
+        slot:-1,phase:'escort',counterFoe:true,hp:2});
+    }
+    for(const m of r.enemies){
+      if(!m.counterFoe||m.dead)continue;
+      const t=r.clock-m.born;
+      m.y=-22+m.vy*t;m.x=m.baseX+Math.sin(t*2.6)*m.sway;
+      if(m.y>H+30)m.dead=true;
+    }
+  }
   if(age>=counterDuration&&e.result==='counter'){
+    for(const m of r.enemies)if(m.counterFoe&&!m.dead&&m.y>-10)hitEnemy(r,{damage:99},m);
+    for(const m of r.enemies)if(m.counterFoe)m.dead=true;
     e.result='join';
     e.joinFrom=rescueWingPosition();
     r.shots=[];
@@ -2132,7 +2176,7 @@ function hitEnemy(r,s,target){
     }
   }
   const diving=target.phase==='dive';
-  const points=target.phase==='escort'?20:diving?180:100;
+  const points=target.counterFoe?counterFoeScore:target.phase==='escort'?20:diving?180:100;
   addScore(points);
   const color=diving?'#ffac99':enemyArt(target)===enemiesArt.gold?'#ffcf89':
     target.phase==='escort'?'#b5d8ff':'#c8abef';
@@ -3261,6 +3305,21 @@ function paintBombGlow(x,y,rx,ry,alpha){
   ctx.fillStyle=bombGlowGradient;ctx.fillRect(-1,-1,2,2);
   ctx.restore();
 }
+// 1.37: 1.34에서 10단계 그림을 바꿀 때 같이 지워져 폭탄이 멈추던 문제 → 폭탄 별 그리기용으로 되살림
+const goldenStarPoints=Array.from({length:10},(_,i)=>{
+  const angle=i*Math.PI/5-Math.PI/2,arm=i%2?.52:1;
+  return [Math.cos(angle)*arm,Math.sin(angle)*arm];
+});
+function goldenStar(radius,color){
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(0,-radius);
+  for(let i=1;i<goldenStarPoints.length;i++){
+    const [x,y]=goldenStarPoints[i];
+    ctx.lineTo(x*radius,y*radius);
+  }
+  ctx.closePath();ctx.fill();
+}
 function paintBombStar(x,y,size,angle,color){
   ctx.save();
   ctx.translate(x,y);ctx.rotate(angle);
@@ -3608,7 +3667,7 @@ function paint(){
     });
   }
   ctx.restore();
-  paintIntruderWarning();
+  // 1.37: 사용자 요청으로 끼어들기 경고 화살표는 그리지 않음(등장 타이밍은 그대로)
   paintCombatNotices();
   if(run.escort?.result==='counter'&&run.clock-run.escort.launched<1.35){
     ctx.fillStyle='#2c153d';ctx.fillRect(W/2-104,228,208,49);
