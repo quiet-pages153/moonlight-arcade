@@ -202,3 +202,8 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 수정 체력 ×[1,1.15,1.3], 나방 체력 ×[1,1.1,1.2](mothAreaBoost), 부순 나방 복귀 시간 7초 ÷[1,1.15,1.4].
 - 어려움: 변칙 나방 +1마리(wildMothTotal), 공격 때마다 다른 나방 하나가 같이 조준 사격, 둘러싸기 5갈래, 변칙 나방 3갈래. 보통·어려움 조준 사격은 2갈래.
 - 검수: 자체 검수(node --check). 브라우저 확인은 사용자가 멈춰서 못 함 → 폰에서 구출 난이도 확인 필요.
+## 2026-12-01 버전 1.42: 손맛(히트스톱·흔들림·흰 번쩍임) '중' 적용 (사용자 "중으로 먼저 적용해서 올려줘")
+- 원인 판단(지휘 세션): 일반 적 처치에 멈춤·흔들림이 전혀 없었음(지휘기만 0.05초) → '효과·소리가 약하다'고 느낌.
+- killFeel(): feelPresets 0 꺼짐·1 약·2 중·3 강, 지금 feelLevel=2(중) = 일반 적 0.035초 멈칫·2.5px 흔들림, 큰 적(tough·splitter·지휘기·leader) 0.06초·4.5px. 일반 멈칫은 0.14초에 한 번만(연쇄 처치 때 느려짐 방지). 처치 흰 번쩍임 중·강 2프레임. reduced motion이면 꺼짐. 보스·폭탄 연출 그대로, 판정·난이도·소리 그대로.
+- 시험판: review/손맛시험.html(오프라인판 + 위쪽 약·중·강 버튼, window.MOON_FEEL_TEST일 때만 moonSetFeel 노출), Artifact https://claude.ai/artifact/8GVb7vHw4FVCGsGpfayPM7 — 사용자가 아직 못 해 봄. 나중에 고르면 feelLevel만 바꾸면 됨.
+- 검수: 자체 검수, 시험판 콘솔 오류 없음. 손맛 체감은 폰 확인 필요.

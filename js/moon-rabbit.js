@@ -2085,6 +2085,29 @@ function updateVictory(dt){
   }
   if(b.victoryTime>=victoryDuration)beginEnding();
 }
+// 1.42 손맛(히트스톱·흔들림): 0 꺼짐 · 1 약 · 2 중 · 3 강. 시험판에서는 window.moonSetFeel(n)로 바꿈.
+const feelPresets=[
+  {small:0,smallShake:0,big:.05,bigShake:3},
+  {small:.025,smallShake:1.5,big:.045,bigShake:3},
+  {small:.035,smallShake:2.5,big:.06,bigShake:4.5},
+  {small:.05,smallShake:4,big:.08,bigShake:6}
+];
+let feelLevel=2;
+if(window.MOON_FEEL_TEST)window.moonSetFeel=level=>{feelLevel=clamp(level|0,0,3);};
+function killFeel(r,big){
+  if(reducedMotion.matches)return;
+  const p=feelPresets[feelLevel];
+  const hold=big?p.big:p.small,shake=big?p.bigShake:p.smallShake;
+  // 여러 마리가 연달아 터져도 느려지지 않게: 작은 멈춤은 0.14초에 한 번만
+  if(hold&&(big||!(r.clock-(r.lastKillStop??-9)<.14))){
+    r.hitStop=Math.max(r.hitStop||0,hold);
+    r.lastKillStop=r.clock;
+  }
+  if(shake){
+    r.killShakePx=r.enemyKillShake>0?Math.max(r.killShakePx||0,shake):shake;
+    r.enemyKillShake=enemyKillShakeDuration;
+  }
+}
 function impact(hold,strength,flash=0){
   if(!reducedMotion.matches){
     run.hitStop=Math.max(run.hitStop||0,hold);
@@ -2237,16 +2260,11 @@ function hitEnemy(r,s,target){
   const heavy=target.kind==='leader';
   const swell=!heavy;
   if(!s.bomb){
-    if(heavy){
-      if(!reducedMotion.matches){
-        r.hitStop=Math.max(r.hitStop||0,.05);
-        r.enemyKillShake=enemyKillShakeDuration;
-      }
-      combatSound('stagger');
-    }
+    killFeel(r,heavy||target.tough||target.splitter||target.commander);
+    if(heavy)combatSound('stagger');
     combatSound('kill',false,heavy);
     if(swell&&!reducedMotion.matches){
-      target.whiteFrames=1;
+      target.whiteFrames=feelLevel>=2?2:1;
       r.hitGhosts.push(target);
     }
   }
@@ -3567,8 +3585,8 @@ function paint(){
       const t=run.heavyShake,kick=t/.22*run.shakeStrength;
       ctx.translate(Math.sin(t*155)*kick,Math.cos(t*115)*kick*.42);
     }else if(run.enemyKillShake>0){
-      const t=run.enemyKillShake,kick=3*t/enemyKillShakeDuration;
-      ctx.translate(Math.sin(t*155)*kick,0);
+      const t=run.enemyKillShake,kick=(run.killShakePx||3)*t/enemyKillShakeDuration;
+      ctx.translate(Math.sin(t*155)*kick,Math.cos(t*120)*kick*.35);
     }else if(run.flash)ctx.translate(Math.sin(run.flash*140)*run.flash*18,0);
   }
   if(bombActive)paintBombCurtain(bombAge,bombFlash);
