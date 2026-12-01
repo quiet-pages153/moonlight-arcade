@@ -49,9 +49,9 @@ const difficultyBests=bestKeys.map(key=>{
 });
 const pressure=[
   {speed:.08,interval:.1,opening:0,extraEvery:4, // 1.44: 쉬움 적도 조금 더 쏨
-  bossHp:[20,40,12]}, // 1.44: 원래의 쉬움 1.2배·보통 1.5배·어려움 1.8배
-  {speed:.23,interval:.24,opening:.49,extraEvery:3,bossHp:[36,66,22]},
-  {speed:.38,interval:.36,opening:.72,extraEvery:1,bossHp:[56,97,36]} // 1.40: 휘어지는 탄 매번(2→1)
+  bossHp:[20,36,12]}, // 1.44: 원래의 쉬움 1.2배·보통 1.5배·어려움 1.8배
+  {speed:.23,interval:.24,opening:.49,extraEvery:3,bossHp:[36,58,22]},
+  {speed:.38,interval:.36,opening:.72,extraEvery:1,bossHp:[56,86,36]} // 1.40: 휘어지는 탄 매번(2→1)
 ];
 const albumKey='moonlight-arcade.rescue.v1';
 const unlocked=new Set();
@@ -933,12 +933,7 @@ function setWings(ids){
   ids=ids.filter(id=>!r.escorts.includes(id));
   const replacements=[];
   for(const id of ids){
-    if(r.escortOrder.length===2){
-      const oldest=r.escortOrder[0];
-      removeItemCompanion(r.escorts.indexOf(oldest));
-      replacements.push(companions[oldest].name+' → '+companions[id].name+' 교대!');
-    }
-    r.escortOrder.push(id);
+    // 1.44b: 6초 지원 동료는 기존 동행 동료를 밀어내지 않음(전에는 영구 동료가 사라졌음)
   }
   r.wings=ids; r.wingShots=ids.map((_,i)=>i*.24);
   r.support=ids.length?6:0;
@@ -1030,7 +1025,8 @@ function formationSize(area){return Math.round(previousFormationSize(area)*1.5*m
 function variedMob(enemy){
   const roll=Math.random();
   if(roll<.1){enemy.fragile=true;enemy.hp=1;}
-  else if(roll<.2){enemy.tough=true;enemy.hp=Math.max(enemy.hp+1,Math.round(enemy.hp*1.3));}
+  else if(roll<.3){enemy.tough=true; // 1.45: 큰 적 10%→20%
+   enemy.hp=Math.max(enemy.hp+1,Math.round(enemy.hp*1.3));}
   // 1.40 (사용자 지시): 어려움은 몹 체력을 낮추되(regularEnemyHp에서 +20% 뺌), 각 전투 몹의 20%는 지금의 높은 체력(×1.2 올림)
   if(run.mode===2&&!enemy.fragile&&!enemy.tough&&Math.random()<.2/.8)enemy.hp=Math.ceil(enemy.hp*mobHpBoost);
   if(run.mode===2&&!enemy.fragile&&Math.random()<splitChance)enemy.splitter=true;
@@ -1514,14 +1510,14 @@ function bossAttack(dt,speed){
   const counter=!final&&cycle>0&&b.counterCycle!==cycle;
   if(b.open){ // 1.44: 약점이 열려 있어도 느린 조준탄(쉬움 드물게, 어려울수록 자주)
     if(r.clock>=(b.openShotAt||0)){
-      b.openShotAt=r.clock+[1.25,.85,.6][r.mode];
+      b.openShotAt=r.clock+(final?[2.0,1.3,.9]:[1.25,.85,.6])[r.mode]; // 1.44b: 최종 보스는 더 드물게
       const ovy=120*speed,oaim=clamp((r.x-b.x)*ovy/(r.y-b.y),-150,150);
       fireAimedShots(b.x,b.y+26,oaim,ovy,r.mode?[-40,40]:[0]);
     }
     return;
   }
   if(r.enemyTimer>0||counter&&r.clock<r.warningRestart+combatWarning)return;
-  r.enemyTimer=enemyFireInterval*Math.max(.40,.73-Math.max(0,r.area-2)*.03-profile.interval)*(b.hp<b.maxHp/2?[.85,.72,.6][r.mode]:1); // 1.44: 체력 절반 아래면 화나서 빨라짐
+  r.enemyTimer=enemyFireInterval*Math.max(.40,.73-Math.max(0,r.area-2)*.03-profile.interval)*(b.hp<b.maxHp/2?(final?[.95,.85,.75]:[.85,.72,.6])[r.mode]:1); // 1.44b: 최종 보스 분노 약하게 // 1.44: 체력 절반 아래면 화나서 빨라짐
   const vy=175*speed;
   const side=r.layouts[r.area].side*(cycle%2?1:-1);
   const x=b.x+(counter?side*32:0);
@@ -1934,8 +1930,9 @@ function collectCompanion(id){
     r.shield=true;
     addScore(300);
   }else{
-    if(r.escortOrder.length===2){
-      const oldest=r.escortOrder[0],itemSlot=r.escorts.indexOf(oldest);
+    const itemOrder=r.escortOrder.filter(member=>r.escorts.includes(member)); // 1.44b: 6초 지원 동료는 칸 계산에서 뺌
+    if(itemOrder.length>=2){
+      const oldest=itemOrder[0],itemSlot=r.escorts.indexOf(oldest);
       if(itemSlot!==-1){
         const x=itemCompanionX(itemSlot);
         burst(x,itemCompanionY(x),0,0,companions[oldest].color,'hit');
@@ -1965,6 +1962,9 @@ function hitItemCompanions(){
     const x=itemCompanionX(i),y=itemCompanionY(x);
     const touches=unit=>(unit.x-x)**2+(unit.y-y)**2<=14**2;
     const contacts=new Set(bodies.filter(touches));
+    // 1.44b: 맞은 동료는 잠깐(보스전 1.5초, 평소 1초) 무적 → 난사에도 바로 사라지지 않음
+    r.escortSafe=r.escortSafe||{};
+    if(r.clock<(r.escortSafe[r.escorts[i]]||0)){r.escortContacts[i]=contacts;continue;}
     let hits=0;
     for(const unit of contacts){
       if(hits>=r.escortHealth[i])break;
@@ -1978,6 +1978,7 @@ function hitItemCompanions(){
       if(!bullet.dead&&touches(bullet)){bullet.dead=true;hits++;}
     }
     if(!hits)continue;
+    hits=1;r.escortSafe[r.escorts[i]]=r.clock+(r.boss?1.5:1);
     r.escortHealth[i]-=hits;
     const id=r.escorts[i],friend=companions[id];
     burst(x,y,0,0,'#fff0b9','hit');
@@ -2297,10 +2298,7 @@ function hitEnemy(r,s,target){
   const dropPosition=s.bomb?{x:clamp(target.x,22,W-22),y:clamp(target.y,0,r.y-22)}:target;
   if(!r.escort){
     dropCompanion(dropPosition);
-    if(!r.drops.some(d=>!d.dead&&d.type==='bomb')){
-      if(!r.bombDropChance)r.bombDropChance=1/formationEnemyCount();
-      if(Math.random()<r.bombDropChance)r.drops.push({x:dropPosition.x,y:dropPosition.y,type:'bomb'});
-    }
+    // 1.45: 폭탄은 처음 1개 + 동료 구출 선물로만 (적이 떨어뜨리는 폭탄 없앰, 사용자 지시)
   }
   if(!r.escort&&!r.breakthrough&&!r.extra&&dropMilestones.includes(r.defeated)){
     const type=r.defeated!==8?'star':r.stage===1
@@ -2408,8 +2406,8 @@ function stairSide(){
 }
 function formationPosition(e,speed,activeWing){
   const r=run;
-  let x=e.baseX+Math.sin(r.clock*1.7*speed)*40;
-  let y=e.baseY+Math.sin(r.clock*2+e.row)*6;
+  let x=e.baseX+Math.sin(r.clock*1.7*speed)*48; // 1.45: 편대 흔들림 크게(40→48, 위아래 6→10)
+  let y=e.baseY+Math.sin(r.clock*2+e.row)*10;
   if(r.area===1&&r.stage===1){
     x=e.baseX+Math.sin(r.clock*1.7)*26+Math.sign(e.lane)*15;
   }else if(r.area===1&&r.stage===2&&r.clock>=.8){
@@ -2726,7 +2724,7 @@ function update(dt){
       else{
         r.hurtFlash=.6; // 1.43: 맞은 티를 더 길게
         impact(0,9);
-        if(r.power>0&&!(r.mode===0&&r.power===5))r.power--; // 1.44: 쉬움은 무기 5단계 아래로 안 깎임(그때부터 하트)
+        if(r.power>0&&!(r.mode===0&&r.power===5)){r.power--;r.pickup={text:'무기 -1',color:'#ff6b8a',time:1,duration:1};} // 1.45: 깎인 걸 보여 줌 // 1.44: 쉬움은 무기 5단계 아래로 안 깎임(그때부터 하트)
         else r.hp--;
       }
       r.invincible=1.35;
@@ -3001,7 +2999,7 @@ function beam(s){
   if(level){
     ctx.save();
     ctx.translate(s.x,s.y);ctx.scale(playerShotScale,playerShotScale);ctx.translate(-s.x,-s.y);
-    if(level===10)goldenBeam(s);else weaponBeam(s,level);
+    if(level===10){ctx.globalAlpha*=.72;goldenBeam(s);}else weaponBeam(s,level); // 1.45: 10단계 탄 살짝 비치게(적이 묻히지 않게)
     ctx.restore();
     return;
   }
