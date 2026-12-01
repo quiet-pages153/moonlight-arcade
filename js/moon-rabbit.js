@@ -1640,19 +1640,23 @@ function startRescue(){
   r.rescueHealth={hp:r.hp,power:r.power};
   r.drops=[];
   r.rescueCompanions=snapshotItemCompanions();
-  const maxHp=Math.round((12+2*(r.area-1))*enemyDurability/1.15*1.1);
-  const attackInterval=(32-2.5*(r.area-1))/10;
+  // 1.41 (사용자: 구출이 쉬움): 난이도별 구출 강화 — 수정 체력·공격 간격
+  const maxHp=Math.round((12+2*(r.area-1))*enemyDurability/1.15*1.1*[1,1.15,1.3][r.mode]);
+  const attackInterval=(32-2.5*(r.area-1))/10/rescueHeat();
   r.escort={x:W/2,y:157,hp:maxHp,maxHp,attackInterval,nextAttack:attackInterval,
     attackIndex:0,result:'',returns:[]};
-  for(let slot=0;slot<mothCounts[r.area-1]+wildMothCount;slot++)spawnRescueMoth(slot);
+  for(let slot=0;slot<mothCounts[r.area-1]+wildMothTotal();slot++)spawnRescueMoth(slot);
   syncBattleTone();
 }
+// 1.41: 구출 난이도 배율(쉬움 1 · 보통 1.2 · 어려움 1.45) — 공격·사격 간격을 이만큼 줄임
+function rescueHeat(){return [1,1.2,1.45][run.mode];}
+function wildMothTotal(){return wildMothCount+Number(run.mode===2);}
 // 1.37: 원을 도는 나방 외에 변칙적으로 날아다니는 나방 2마리(구역마다 +2)
 // 1.38: 나방 체력 +10%(1.4→1.54), 구역마다 8%씩 더 단단해짐
 const wildMothCount=2, mothHpBoost=1.54, counterFoeScore=60;
 // 1.39: 반격 나방 떼는 처음 2초 동안 반짝이며 무적으로 내려오다가 그 뒤에 맞음
 const counterFoeShield=2;
-function mothAreaBoost(){return 1+.08*(run.area-1);}
+function mothAreaBoost(){return (1+.08*(run.area-1))*[1,1.1,1.2][run.mode];}
 function isWildMoth(slot){return slot>=mothCounts[run.area-1];}
 function wildMothPoint(m){
   const r=run;
@@ -1693,6 +1697,11 @@ function startMothAttack(e){
     const m=available.reduce((a,b)=>a.y>b.y?a:b);
     m.action={kind:kind==='flank'?'aim':kind,at:r.clock,from:{x:m.x,y:m.y},shots:0};
   }
+  // 1.41: 어려움은 공격할 때 다른 나방 하나가 같이 조준 사격
+  if(r.mode===2){
+    const extra=r.enemies.find(m=>!m.dead&&!m.action&&!m.counterFoe);
+    if(extra)extra.action={kind:'aim',at:r.clock,from:{x:extra.x,y:extra.y},shots:0};
+  }
 }
 function mothVolley(m,speed,spread){
   const aim=Math.atan2(run.x-m.x,run.y-m.y);
@@ -1717,7 +1726,7 @@ function moveRescueMoths(speed){
       const spread=r.area>=4?[-.3,0,.3]:r.area>=2?[-.16,.16]:[0];
       const aim=Math.atan2(r.x-e.x,r.y-e.y),shotSpeed=(230+12*r.area)*speed;
       for(const offset of spread)addBullet({x:e.x,y:e.y+18,vx:Math.sin(aim+offset)*shotSpeed,vy:Math.cos(aim+offset)*shotSpeed});
-      e.nextShot=r.clock+Math.max(.7,1.35-.13*(r.area-1));
+      e.nextShot=r.clock+Math.max(.55,(1.35-.13*(r.area-1))/rescueHeat());
     }
   }else e.nextShot=undefined;
   while(e.returns[0]?.at<=r.clock)spawnRescueMoth(e.returns.shift().slot,true);
@@ -1730,8 +1739,8 @@ function moveRescueMoths(speed){
     if(!a){
       Object.assign(m,orbit);
       if(m.wild&&r.clock>=m.nextShot&&m.y<r.y-80){
-        mothVolley(m,250*speed,[-.16,.16]);
-        m.nextShot=r.clock+1.5+Math.random()*.9;
+        mothVolley(m,250*speed,r.mode===2?[-.24,0,.24]:[-.16,.16]);
+        m.nextShot=r.clock+(1.5+Math.random()*.9)/rescueHeat();
       }
       continue;
     }
@@ -1762,12 +1771,12 @@ function moveRescueMoths(speed){
       move(a.x,a.y,age/.64);
       const fireAt=a.side<0?.72:1.03;
       if(!a.fired&&age>=fireAt){
-        a.fired=true;mothVolley(m,265*speed,[-.29,0,.29]);
+        a.fired=true;mothVolley(m,265*speed,r.mode===2?[-.5,-.25,0,.25,.5]:[-.29,0,.29]);
       }
       if(age>=1.25)next('return');
     }else if(a.kind==='aim'){
       if(a.shots<2&&age>=.14+a.shots*.22){
-        a.shots++;mothVolley(m,290*speed,[0]);
+        a.shots++;mothVolley(m,290*speed,r.mode?[-.12,.12]:[0]);
       }
       if(age>=.54)next('return');
     }else{
@@ -2176,7 +2185,7 @@ function hitEnemy(r,s,target){
   if(target.phase==='escort'){
     target.hp-=s.damage||1;
     if(target.hp>0){if(!s.bomb)playerHitFeedback(target,target.x,target.y,s.style?.color);return;}
-    if(!r.escort.result)r.escort.returns.push({slot:target.slot,at:r.clock+mothReturnDelay});
+    if(!r.escort.result)r.escort.returns.push({slot:target.slot,at:r.clock+mothReturnDelay/[1,1.15,1.4][r.mode]});
   }
   if(target.phase==='extra'){
     if(target.shieldHp>0){
