@@ -974,6 +974,10 @@ function recruit(){
   combatSound('rescue');soundLayers(recruitChime);vibrate([20,45,26]);
   syncBattleTone();
 }
+// 1.39 (사용자 지시): 동료를 구출할 때마다 폭탄 1개가 선물로 떨어짐(먹어야 얻음). 처음 1구역은 시작할 때 1개.
+function giftBomb(){
+  run.drops.push({x:W/2+(Math.random()-.5)*120,y:70,type:'bomb',gift:true});
+}
 function advanceArea(){
   resetCombatEffects();
   run.area++;run.bombDropChance=0;run.stage=0;run.level++;run.rescued=false;
@@ -1615,6 +1619,8 @@ function startRescue(){
 // 1.37: 원을 도는 나방 외에 변칙적으로 날아다니는 나방 2마리(구역마다 +2)
 // 1.38: 나방 체력 +10%(1.4→1.54), 구역마다 8%씩 더 단단해짐
 const wildMothCount=2, mothHpBoost=1.54, counterFoeScore=60;
+// 1.39: 반격 나방 떼는 처음 2초 동안 반짝이며 무적으로 내려오다가 그 뒤에 맞음
+const counterFoeShield=2;
 function mothAreaBoost(){return 1+.08*(run.area-1);}
 function isWildMoth(slot){return slot>=mothCounts[run.area-1];}
 function wildMothPoint(m){
@@ -1783,7 +1789,7 @@ function rescueStep(){
   if(e.result==='counter'){
     const total=10+2*r.area;
     e.foeIndex??=0;
-    while(e.foeIndex<total&&age>=.45+e.foeIndex*(3.2/total)){
+    while(e.foeIndex<total&&age>=.3+e.foeIndex*(2/total)){
       const i=e.foeIndex++;
       const baseX=36+((i*97)%(W-72));
       r.enemies.push({x:baseX,y:-22,baseX,born:r.clock,vy:105+(i%3)*28,sway:(i%2?1:-1)*(18+(i%4)*6),
@@ -1806,7 +1812,7 @@ function rescueStep(){
   if(age>=counterDuration+joinDuration){
     recruit();
     if(r.area===5)selectCrew();
-    else advanceArea();
+    else{advanceArea();giftBomb();}
   }
 }
 function rescueWingPosition(){
@@ -2571,7 +2577,7 @@ function update(dt){
       else if(r.escort.result==='counter'){
         // 1.38: 반격 때 몰려오는 나방도 실제로 맞아서 터지게
         for(const target of r.enemies){
-          if(target.dead||!target.counterFoe||!shotTouchesEnemy(s,target))continue;
+          if(target.dead||!target.counterFoe||r.clock-target.born<counterFoeShield||!shotTouchesEnemy(s,target))continue;
           hitEnemy(r,s,target);
           if(!s.ray){s.dead=true;break;}
         }
@@ -2975,6 +2981,15 @@ function paintMothArrow(x,y,targetX,targetY){
   ctx.restore();
 }
 function paintRescueMoth(m){
+  if(m.counterFoe&&run.clock-m.born<counterFoeShield){
+    const t=run.clock-m.born,blink=reducedMotion.matches?.5:.5+.5*Math.sin(t*22);
+    ctx.save();
+    paintBombGlow(m.x,m.y,30,26,.45+.35*blink);
+    ctx.filter=`brightness(${1.25+.75*blink})`;
+    enemySprite(enemiesArt.moth,m,44,36);
+    ctx.restore();
+    return;
+  }
   const a=m.action;
   if(a?.kind==='entry'&&run.clock-a.at<mothEntryWarning){
     const x=a.side<0?-9:W+9;
@@ -3775,7 +3790,9 @@ get('action').onclick=()=>{
       Object.assign(run,run.rescueHealth);
       Object.assign(run,snapshotItemCompanions(run.rescueCompanions));
     }
+    const finalGift=state==='finalSelect';
     wave();state='playing';get('overlay').hidden=true;hud();focusBoard();
+    if(finalGift)giftBomb();
     resumeGameAudio();
   }
   else if(state==='paused'){
