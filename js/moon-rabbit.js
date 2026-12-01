@@ -48,9 +48,10 @@ const difficultyBests=bestKeys.map(key=>{
   try{return Math.max(0,Number(localStorage.getItem(key))||0);}catch{return 0;}
 });
 const pressure=[
-  {speed:0,interval:0,opening:0,extraEvery:4,bossHp:[34,80,20]}, // 1.43: 보스 체력 약 2~2.4배
-  {speed:.23,interval:.24,opening:.49,extraEvery:3,bossHp:[44,96,28]},
-  {speed:.38,interval:.36,opening:.72,extraEvery:1,bossHp:[54,112,36]} // 1.40: 휘어지는 탄 매번(2→1)
+  {speed:.08,interval:.1,opening:0,extraEvery:4, // 1.44: 쉬움 적도 조금 더 쏨
+  bossHp:[20,40,12]}, // 1.44: 원래의 쉬움 1.2배·보통 1.5배·어려움 1.8배
+  {speed:.23,interval:.24,opening:.49,extraEvery:3,bossHp:[36,66,22]},
+  {speed:.38,interval:.36,opening:.72,extraEvery:1,bossHp:[56,97,36]} // 1.40: 휘어지는 탄 매번(2→1)
 ];
 const albumKey='moonlight-arcade.rescue.v1';
 const unlocked=new Set();
@@ -1143,7 +1144,7 @@ function extraFormation(kind=run.area===2?'cross':'shield',size=transferSize){
   const r=run,cross=kind==='cross',descending=kind==='descending';
   const layout=r.layouts[r.area];
   r.extra={kind,side:r.stage===0?-layout.side:layout.side,variant:layout.variant,broken:false};
-  r.enemyTimer=2.2*enemyFireInterval;r.waveWait=1;
+  r.enemyTimer=2.2*enemyFireInterval;r.waveWait=.55;
   if(descending){
     for(let i=0;i<size;i++){
       const row=Math.floor(i/5),slot=i%5;
@@ -1278,7 +1279,7 @@ function wave(){
   musicSilenceUntil=0;
   resetBombEffects();
   resetFormationCombat();
-  run.clock=0;run.enemyTimer=.85*enemyFireInterval;run.diveTimer=1.5;run.waveWait=.85;
+  run.clock=0;run.enemyTimer=.85*enemyFireInterval;run.diveTimer=1.5;run.waveWait=.45; // 1.44: 편대 사이 빈 시간 절반
   run.enemies=[];run.bullets=[];run.shots=[];run.hitGhosts=[];run.defeated=0;run.volleyCount=0;
   run.entryEnd=0;run.entryBonus=0;run.quickClear=false;
   run.intruderQueue=[];
@@ -1511,8 +1512,16 @@ function bossAttack(dt,speed){
   b.open=phase>=(r.area===3&&r.mode===1?1.9:opening+profile.opening);
   const cycle=Math.floor(r.clock/4);
   const counter=!final&&cycle>0&&b.counterCycle!==cycle;
-  if(b.open||r.enemyTimer>0||counter&&r.clock<r.warningRestart+combatWarning)return;
-  r.enemyTimer=enemyFireInterval*Math.max(.40,.73-Math.max(0,r.area-2)*.03-profile.interval);
+  if(b.open){ // 1.44: 약점이 열려 있어도 느린 조준탄(쉬움 드물게, 어려울수록 자주)
+    if(r.clock>=(b.openShotAt||0)){
+      b.openShotAt=r.clock+[1.25,.85,.6][r.mode];
+      const ovy=120*speed,oaim=clamp((r.x-b.x)*ovy/(r.y-b.y),-150,150);
+      fireAimedShots(b.x,b.y+26,oaim,ovy,r.mode?[-40,40]:[0]);
+    }
+    return;
+  }
+  if(r.enemyTimer>0||counter&&r.clock<r.warningRestart+combatWarning)return;
+  r.enemyTimer=enemyFireInterval*Math.max(.40,.73-Math.max(0,r.area-2)*.03-profile.interval)*(b.hp<b.maxHp/2?[.85,.72,.6][r.mode]:1); // 1.44: 체력 절반 아래면 화나서 빨라짐
   const vy=175*speed;
   const side=r.layouts[r.area].side*(cycle%2?1:-1);
   const x=b.x+(counter?side*32:0);
@@ -2046,6 +2055,9 @@ function updateFriendship(dt){
   }else if(id===1&&r.shots.length<maxShots){
     special.next=counter?.09:.15;
     r.shots.push({x,y:y-22,style:companions[1],ray:true,special,damage:counter?4:2});
+  }else if(id===2&&counter){ // 1.44: 블루도 합동 반격 때 쏘기(전에는 빛만 두르고 안 쏨)
+    special.next=.09;
+    launch(companions[2],x,y-20,{special,damage});
   }else if(id===3&&counter){
     special.next=.07;
     launch(companions[3],x,y-20,{special,damage,homing:true});
@@ -2591,9 +2603,9 @@ function update(dt){
   releaseMeteor(speed);
   const formation=r.enemies.filter(e=>e.phase==='formation'&&e.y>0&&!e.entry);
   // 1.40 돌격대: 쉬움은 그대로(2구역부터 1마리), 보통은 1구역부터 조금 더 자주 1마리, 어려움은 자주 2~3마리가 한꺼번에
-  const diveFromArea=r.mode?1:2;
+  const diveFromArea=1; // 1.44: 쉬움도 1구역부터 돌진
   if(r.diveTimer<=0&&r.area>=diveFromArea&&formation.length&&!r.enemies.some(e=>e.phase==='warning'||e.phase==='dive')){
-    r.diveTimer=r.mode===2?Math.max(1.9,3.3-(r.area-1)*.2):r.mode===1?Math.max(2.2,4.0-(r.area-1)*.2):Math.max(2.4,4.6-(r.area-2)*.2);
+    r.diveTimer=r.mode===2?Math.max(1.5,2.6-(r.area-1)*.2):r.mode===1?Math.max(1.8,3.2-(r.area-1)*.2):Math.max(2.0,3.4-(r.area-1)*.2); // 1.44: 돌진 더 자주
     const divers=r.mode===2?Math.min(formation.length,2+Number(r.area>=3)):1;
     for(let i=0;i<divers;i++){
       const e=formation.splice(Math.floor(Math.random()*formation.length),1)[0];
@@ -2714,7 +2726,7 @@ function update(dt){
       else{
         r.hurtFlash=.6; // 1.43: 맞은 티를 더 길게
         impact(0,9);
-        if(r.power>0)r.power--;
+        if(r.power>0&&!(r.mode===0&&r.power===5))r.power--; // 1.44: 쉬움은 무기 5단계 아래로 안 깎임(그때부터 하트)
         else r.hp--;
       }
       r.invincible=1.35;
@@ -3752,10 +3764,16 @@ function paint(){
       ctx.fillStyle='#ffe39e';pixelStar(b.x,b.y,7);
       continue;
     }
-    // 1.43: 적 탄을 1.5배·밝은 테두리로 (판정 크기는 그대로)
+    // 1.44: 원래 작은 탄 7 : 큰 탄 3 섞기 (판정 크기는 그대로)
+    if(b.big===undefined)b.big=Math.random()<.3;
+    if(!b.big){
+      ctx.fillStyle=b.spiral?'#a28cff':b.irregular?'#ef81d0':'#ff806f';ctx.fillRect(b.x-4,b.y-5,8,10);
+      ctx.fillStyle=b.irregular?'#fff0f4':'#ffe0b0';ctx.fillRect(b.x-2,b.y-3,4,5);
+    }else{
     ctx.fillStyle=b.spiral?'rgba(162,140,255,.45)':b.irregular?'rgba(255,120,210,.45)':'rgba(255,90,120,.45)';ctx.fillRect(b.x-8,b.y-9,16,18);
     ctx.fillStyle=b.spiral?'#b49cff':b.irregular?'#ff7fd6':'#ff5f7a';ctx.fillRect(b.x-6,b.y-7,12,14);
     ctx.fillStyle='#fff6e8';ctx.fillRect(b.x-3,b.y-4,6,7);
+    }
     if(b.irregular){
       ctx.fillStyle='#ae538e';ctx.fillRect(b.x-b.vx*.033-1,b.y-9,3,4);
     }
