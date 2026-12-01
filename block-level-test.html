@@ -4,12 +4,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.46",
+  "version": "1.47",
   "date": "2026-12-02",
   "notes": [
-    "달빛 토끼 경고 표시가 게임 그림체로 바뀌었어요: 나방 돌진 방향은 통통한 꺾쇠, 끼어들기는 '!' 말풍선.",
-    "무기 강화 아이템이 별 대신 'Lv + 다음 단계 숫자' 구슬이 됐어요(별 적과 안 헷갈려요). 10단계면 보호막 모양.",
-    "화면 아래 무기 표시도 같은 Lv 구슬로 바뀌고, 단계가 오르면 반짝여요."
+    "무기 강화 아이템 구슬에 '+1'이 크게 보여요.",
+    "화면 아래 무기 단계가 큰 숫자로 바뀌고, 오르면 반짝여요.",
+    "메인 화면 게임 버튼이 세로로 넉넉해져서 그림이 짜부되거나 잘리지 않아요."
   ]
 };
 </script>
@@ -44,9 +44,8 @@ header button{padding:5px 7px}#hearts{color:#ff9fc6}#score{color:#ffe195;font-va
 footer{padding:7px 4px calc(7px + env(safe-area-inset-bottom));text-align:center;color:#e5c6ff;background:#211638;font-size:clamp(10px,3vw,13px)}
 #game footer{display:grid;grid-template-columns:minmax(0,1fr) 68px;align-items:center;gap:12px;padding:10px 10px calc(10px + env(safe-area-inset-bottom)) 4px;font-size:clamp(10px,min(3vw,1.75dvh),13px)}
 #game .mrStatus{overflow-wrap:anywhere}
-#game .lvOrb{display:inline-flex;align-items:center;justify-content:center;flex-direction:column;width:30px;height:30px;margin-right:5px;vertical-align:middle;border-radius:50%;background:#2a1640;border:3px solid #ffe17c;box-shadow:0 0 8px #ffe17c99;color:#fff3dc;font-weight:900;line-height:.9}
-#game .lvOrb i{font-style:normal;font-size:8px;color:#ff9ab8}#game .lvOrb b{font-size:12px}
-#game .lvOrb.up{animation:lvUp .7s ease-out}@keyframes lvUp{0%{transform:scale(1.6);box-shadow:0 0 22px #fff1b8}100%{transform:scale(1)}}
+#game .lvNum{display:inline-block;margin:0 2px;font-size:1.35em;font-weight:900;color:#ffe17c;vertical-align:-1px}
+#game .lvNum.up{animation:lvUp .7s ease-out}@keyframes lvUp{0%{transform:scale(1.8);text-shadow:0 0 14px #fff1b8}100%{transform:scale(1)}}
 #game footer{word-break:keep-all}@media (pointer:coarse),(max-width:440px){#game .mrKeys{display:none}}
 #overlay{position:absolute;inset:0;display:grid;place-items:center;background:#100a20b8;padding:18px}
 .panel{width:100%;max-width:290px;background:#2d1c47;border:2px solid #c79cf6;padding:22px 12px;text-align:center;border-radius:14px}
@@ -84,7 +83,7 @@ margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)}
 .homeHero{position:relative;margin-inline:auto;width:min(100%,59dvh)}
 .visuallyHidden{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .signArt{display:block;width:100%;height:auto;filter:brightness(.78) saturate(.78)}
-.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(72px,16dvh,152px);gap:8px;margin-block:4px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(88px,21dvh,196px);gap:8px;margin-block:4px}
 .tile{position:relative;isolation:isolate;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
 padding:0;border:0;border-radius:0;color:#fff1bd;line-height:1.15;font-weight:850;font-size:clamp(13px,4vw,20px);background:#ba6bf3;
 --edge:10px;clip-path:polygon(var(--edge) 0,calc(100% - var(--edge)) 0,100% var(--edge),100% calc(100% - var(--edge)),calc(100% - var(--edge)) 100%,var(--edge) 100%,0 calc(100% - var(--edge)),0 var(--edge))}
@@ -94,7 +93,7 @@ border:2px solid #9d55bd;border-radius:9px;clip-path:none;overflow:hidden;backgr
 .tiles .tile::before{content:none}
 .tiles .tile[aria-pressed="true"],.tiles .tile:focus-visible{border-color:#ffdc74}
 .tiles .tile[aria-pressed="true"] .tileLabel{background:#48255d}
-.tileArt{display:block;width:100%;height:100%;min-height:0;object-fit:cover}
+.tileArt{display:block;width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 46%}
 .tileLabel{display:flex;align-items:center;justify-content:center;gap:4px;min-height:clamp(25px,4.15dvh,34px);padding:2px 1px;
 background:#2b123e;border-top:1px solid #82429f;white-space:nowrap}
 .tileLabel small{padding:1px 4px;color:#fff;border:1px solid #bd79dc;border-radius:7px;font-size:clamp(9px,2.8vw,12px)}
@@ -931,7 +930,7 @@ function hud(){
   if(run.preview>0)effects.push('Lv.10 체험 '+Math.ceil(run.preview)+'초');
   // 1.46: 지금 무기 단계를 아이템과 같은 Lv 구슬로, 오르면 한 번 반짝
   const weaponText=[weapons[run.power].name,...effects].join(' · ');
-  const weaponHtml='<span class="lvOrb'+(run.power>(run.shownPower??run.power)?' up':'')+'"><i>Lv</i><b>'+(run.power+1)+'</b></span>'+weaponText;
+  const weaponHtml='무기<span class="lvNum'+(run.power>(run.shownPower??run.power)?' up':'')+'">'+(run.power+1)+'</span> · '+weaponText; // 1.47: 구슬 → 큰 숫자
   if(run.shownPower!==run.power||get('weapon').dataset.t!==weaponText){
     get('weapon').innerHTML=weaponHtml;get('weapon').dataset.t=weaponText;run.shownPower=run.power;
   }
@@ -3819,7 +3818,7 @@ function paintItem(d){
     ctx.moveTo(3,-7);ctx.quadraticCurveTo(4,-16,10,-13);ctx.stroke();
     ctx.fillStyle='#ffe7a2';pixelStar(11,-13,3);
   }else if(d.type==='star'){ // 1.46: 별 → 'Lv + 다음 단계' 구슬(사용자 선택 O), 10단계면 보호막 표시
-    const next=run.power+2,shield=run.power>=maxPower;
+    const shield=run.power>=maxPower;
     ctx.fillStyle='#3a1d4f';ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,12.5,0,Math.PI*2);ctx.fill();
     ctx.shadowBlur=0;ctx.fillStyle='#2a1640';ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.fill();
@@ -3827,8 +3826,7 @@ function paintItem(d){
     if(shield){
       ctx.fillStyle='#8fd6ff';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(6,-4);ctx.lineTo(5,3);ctx.lineTo(0,7);ctx.lineTo(-5,3);ctx.lineTo(-6,-4);ctx.closePath();ctx.fill();
     }else{
-      ctx.fillStyle='#ff9ab8';ctx.font='900 5.5px system-ui';ctx.fillText('Lv',0,-5);
-      ctx.fillStyle=color;ctx.font='900 '+(next>9?9:11)+'px system-ui';ctx.fillText(String(next),0,3);
+      ctx.fillStyle=color;ctx.font='900 12px system-ui';ctx.fillText('+1',0,1); // 1.47: 'Lv 숫자' → 크게 '+1'
     }
     ctx.textBaseline='alphabetic';
   }else if(d.type==='bolt'){

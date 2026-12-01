@@ -264,7 +264,7 @@ function hud(){
   if(run.preview>0)effects.push('Lv.10 체험 '+Math.ceil(run.preview)+'초');
   // 1.46: 지금 무기 단계를 아이템과 같은 Lv 구슬로, 오르면 한 번 반짝
   const weaponText=[weapons[run.power].name,...effects].join(' · ');
-  const weaponHtml='<span class="lvOrb'+(run.power>(run.shownPower??run.power)?' up':'')+'"><i>Lv</i><b>'+(run.power+1)+'</b></span>'+weaponText;
+  const weaponHtml='무기<span class="lvNum'+(run.power>(run.shownPower??run.power)?' up':'')+'">'+(run.power+1)+'</span> · '+weaponText; // 1.47: 구슬 → 큰 숫자
   if(run.shownPower!==run.power||get('weapon').dataset.t!==weaponText){
     get('weapon').innerHTML=weaponHtml;get('weapon').dataset.t=weaponText;run.shownPower=run.power;
   }
@@ -3152,7 +3152,7 @@ function paintItem(d){
     ctx.moveTo(3,-7);ctx.quadraticCurveTo(4,-16,10,-13);ctx.stroke();
     ctx.fillStyle='#ffe7a2';pixelStar(11,-13,3);
   }else if(d.type==='star'){ // 1.46: 별 → 'Lv + 다음 단계' 구슬(사용자 선택 O), 10단계면 보호막 표시
-    const next=run.power+2,shield=run.power>=maxPower;
+    const shield=run.power>=maxPower;
     ctx.fillStyle='#3a1d4f';ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,12.5,0,Math.PI*2);ctx.fill();
     ctx.shadowBlur=0;ctx.fillStyle='#2a1640';ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.fill();
@@ -3160,8 +3160,7 @@ function paintItem(d){
     if(shield){
       ctx.fillStyle='#8fd6ff';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(6,-4);ctx.lineTo(5,3);ctx.lineTo(0,7);ctx.lineTo(-5,3);ctx.lineTo(-6,-4);ctx.closePath();ctx.fill();
     }else{
-      ctx.fillStyle='#ff9ab8';ctx.font='900 5.5px system-ui';ctx.fillText('Lv',0,-5);
-      ctx.fillStyle=color;ctx.font='900 '+(next>9?9:11)+'px system-ui';ctx.fillText(String(next),0,3);
+      ctx.fillStyle=color;ctx.font='900 12px system-ui';ctx.fillText('+1',0,1); // 1.47: 'Lv 숫자' → 크게 '+1'
     }
     ctx.textBaseline='alphabetic';
   }else if(d.type==='bolt'){
