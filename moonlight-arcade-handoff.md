@@ -227,3 +227,12 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 폰 확인: 최종 보스 난이도, 동료 무적, 경고 표시, +1 아이템 크기, 메인 버튼.
 - 다음 버전은 1.48. 별빛 블록 창과 같이 일하면 버전 번호는 한 창만 맡기.
 - 1.48 (2026-12-02): 메인 슈팅 아이콘(assets/home/v3-icon-shooting.png)을 게임 속 토끼(player-base.png)로 다시 만듦(옛 그림은 토끼가 눌리고 귀가 짧았음, 백업 review/v3-icon-shooting-old.png). 메인 버튼 박스 크기는 원래대로(사용자: 박스만 커지는 건 싫음). 대장 플레이 첫 미리 보기 사진도 바꿔 올림(daejang-play 캐시 v5). → 다음 버전은 1.49.
+
+## 2026-12-02 버전 1.49 (새 창, 지휘자 직접 · 사용자 "그냥 올려봐")
+- 동료 화면 최대 2명: visibleItemCount()가 지원 동료(wings) 수만큼 동행 동료 표시를 줄임. 지원 동료 2명일 때 동료 아이템 = 보호막(+300).
+- 최종 보스 2단계 포문 7발(bossPortVolley)에 무작위 틈: 보통·어려움 1발, 쉬움 2발 뺌. 휘는 덧탄 없음.
+- +1 구슬: 밝은 금색 채움 r15, 진한 19px 두 번 찍기, 뛰는 빛. 방패 구슬: 하늘색에 남색 방패+흰 테두리·십자(shieldMark 공용).
+- 보호막 시간제: run.shield=남은 초. 1개 3초, 최대 6초(shieldGain·shieldMax). 켜진 동안 모든 공격 막음. 그림 B안(paintShieldBubble: 빛 방울+배지), 끝 1초 깜빡, 끝날 때 퍼지는 고리(shieldBreakAt).
+- 보스전 선물 bossGifts(): 체력 2/3에 동료 아이템(동료 있을 때만), 1/3에 방패 아이템(새 drop 'shield'). 기존 아이템과 별도. ※ 실제 보스전에서는 아직 확인 못 함(시험 중 보스 등장 전 끝남) → 폰 확인 필요.
+- 시험 도구(review 경로 전용): __moonTestShield(on), __moonTestBoss(ratio,team). 비교 그림 review/plus1-compare.*, shield-compare.*.
+- 확정 추가: 보호막 B안·3초씩 최대 6초, 보스전 중간 동료·방패 선물. 다음 버전은 1.50.

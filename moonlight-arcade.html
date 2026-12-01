@@ -4,11 +4,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.48",
+  "version": "1.49",
   "date": "2026-12-02",
   "notes": [
-    "메인 화면 슈팅 아이콘을 게임 속 토끼 그림으로 바꿨어요(귀가 바르게 서 있어요).",
-    "메인 화면 게임 버튼 크기는 원래대로 돌렸어요."
+    "보호막: 1개에 3초, 2개면 6초까지 모든 공격을 막아요. 캐릭터에 빛 방울과 방패 배지가 보여요.",
+    "보스전 중간에 동료 아이템과 방패 아이템이 하나씩 더 나와요.",
+    "최종 보스의 한 줄 포탄에 빠져나갈 틈이 생겼어요.",
+    "동료는 화면에 최대 2명까지 함께 싸워요.",
+    "무기 +1 구슬과 방패 구슬을 더 또렷하게 바꿨어요."
   ]
 };
 </script>
@@ -725,7 +728,7 @@ try {
   const saved=JSON.parse(localStorage.getItem(albumKey));
   if(Array.isArray(saved))for(const id of saved)if(Number.isInteger(id)&&id>=0&&id<6)unlocked.add(id);
 } catch {}
-const itemColors={star:'#ffe17c',bolt:'#b8a2ff',comet:'#8efbe9',preview:'#fff2b4',bomb:'#ffcd74'};
+const itemColors={shield:'#8fd6ff',star:'#ffe17c',bolt:'#b8a2ff',comet:'#8efbe9',preview:'#fff2b4',bomb:'#ffcd74'};
 const itemLabels={star:'무기 강화',bolt:'연사 6초',comet:'유도탄 6초',preview:'최대 무기 5초'};
 let best = 0;
 try { best = Math.max(0, Number(localStorage.getItem(storageKey)) || 0); } catch {}
@@ -886,6 +889,26 @@ function enemySprite(image,enemy,width,height){
   const jolt=flashLeft?2*Math.cos((1-flashLeft/enemyHitFlashDuration)*Math.PI*3):0;
   ctx.drawImage(white,Math.round(enemy.x-w/2)+jolt,Math.round(enemy.y-h/2),w,h);
 }
+const shieldGain=3,shieldMax=6; // 1.49: 보호막 1개 3초, 최대 6초
+function gainShield(r){r.shield=Math.min(shieldMax,(r.shield||0)+shieldGain);}
+function shieldMark(g){ // 1.49: 방패 모양(아이템 구슬·보호막 배지 공용)
+  g.beginPath();g.moveTo(-8.5,-8.5);g.quadraticCurveTo(0,-5.5,8.5,-8.5);g.lineTo(8.5,0);g.quadraticCurveTo(7,7,0,11);g.quadraticCurveTo(-7,7,-8.5,0);g.closePath();
+  g.fillStyle='#16306e';g.fill();g.lineWidth=2;g.strokeStyle='#fff';g.stroke();
+  g.fillStyle='#fff';g.fillRect(-1.2,-5.5,2.4,12);g.fillRect(-5.5,-1.5,11,2.4);
+}
+function paintShieldBubble(x,y){
+  const r=27,beat=.5+.5*Math.sin((run.clock||0)*5);
+  ctx.save();
+  const f=ctx.createRadialGradient(x,y,8,x,y,r);
+  f.addColorStop(0,'rgba(143,214,255,0)');f.addColorStop(.7,'rgba(143,214,255,.18)');f.addColorStop(1,'rgba(169,249,232,.55)');
+  ctx.fillStyle=f;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=10+beat*6;ctx.shadowColor='#8fd6ff';ctx.strokeStyle='#c9f6ff';ctx.lineWidth=4;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+  ctx.shadowBlur=0;ctx.translate(x+24,y-24);ctx.scale(.75,.75);
+  ctx.fillStyle='#8fd6ff';ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();
+  shieldMark(ctx);
+  ctx.restore();
+}
 function ship(g,x,y,power){
   const stage=power===maxPower?3:power>=5?2:power>=2?1:0;
   drawSprite(g,playerArt[stage],x,y-3,shipWidths[stage],47);
@@ -924,7 +947,7 @@ function hud(){
   }
   get('hearts').textContent='♥'.repeat(run.hp)+'♡'.repeat(3-run.hp);
   const effects=[];
-  if(run.shield)effects.push('보호막');
+  if(run.shield>0)effects.push('보호막 '+Math.ceil(run.shield)+'초');
   if(run.bolt>0)effects.push('연사 '+Math.ceil(run.bolt)+'초');
   if(run.comet>0)effects.push('유도 '+Math.ceil(run.comet)+'초');
   if(run.preview>0)effects.push('Lv.10 체험 '+Math.ceil(run.preview)+'초');
@@ -1364,6 +1387,8 @@ function shotSound(power,rapid){
 }
 if(location.pathname.includes('/review/')){
   window.__moonTestShot=(power,rapid)=>shotSound(power,rapid);
+  window.__moonTestShield=(on=true)=>{if(state==='playing')run.shield=on?shieldMax:0;}; // 1.49: 보호막 시험
+  window.__moonTestBoss=(ratio,team)=>{const b=run.boss;if(!b)return null;if(team)run.team=team;if(ratio!==undefined)b.hp=Math.max(1,b.maxHp*ratio);return {hp:b.hp,maxHp:b.maxHp,drops:run.drops.map(d=>d.type),shield:run.shield,team:run.team.length};};
   window.__moonTestJump=(area,phase)=>{
     if(state!=='playing'||!Number.isInteger(area)||area<1||area>5)return;
     release();
@@ -2106,7 +2131,7 @@ function start(){
   resetBossMusic();
   resetFriendMusic();
   friendRetryAt=0;
-  run={x:W/2,y:startY,flash:0,muzzle:0,area:1,stage:1,mode,extraCleared:new Set(),rescueMistakes:new Set(),layouts:Object.fromEntries([1,2,3,4,5].map(area=>[area,{side:Math.random()<.5?-1:1,variant:Math.floor(Math.random()*2)}])),rescued:false,team:[],wings:[],wingShots:[],selected:0,support:0,pickup:null,preview:0,level:1,score:0,hp:3,power:0,bombs:1,bombDropChance:0,shield:false,bolt:0,comet:0,cometShot:0,shots:[],drops:[],sparks:[],fireTimer:0,invincible:0};
+  run={x:W/2,y:startY,flash:0,muzzle:0,area:1,stage:1,mode,extraCleared:new Set(),rescueMistakes:new Set(),layouts:Object.fromEntries([1,2,3,4,5].map(area=>[area,{side:Math.random()<.5?-1:1,variant:Math.floor(Math.random()*2)}])),rescued:false,team:[],wings:[],wingShots:[],selected:0,support:0,pickup:null,preview:0,level:1,score:0,hp:3,power:0,bombs:1,bombDropChance:0,shield:0,bolt:0,comet:0,cometShot:0,shots:[],drops:[],sparks:[],fireTimer:0,invincible:0};
   resetItemCompanions();
   resetCombatEffects();
   release();wave();
@@ -2167,7 +2192,9 @@ function bossAttack(dt,speed){
       b.portCycle=cycle;
       const x=b.x+side*35,vy=232*speed;
       const aim=clamp((r.x-x)*vy/(r.y-b.y),-160,160);
-      fireVolley(x,b.y+22,aim,vy,bossPortVolley,true);
+      const gap=1+Math.floor(Math.random()*(r.mode?5:4)); // 1.49: 한 줄 벽에 빠져나갈 틈(쉬움 2칸, 보통·어려움 1칸)
+      const holed=bossPortVolley.filter((_,i)=>i!==gap&&!(r.mode===0&&i===gap+1));
+      fireVolley(x,b.y+22,aim,vy,holed,false);
     }
     if(!b.open)bossSpiral(b,elapsed,opensAt-beat,speed);
     return;
@@ -2543,7 +2570,9 @@ function retryRescue(){
   show('구출을 다시 시도해요',rescueInstruction,'구출 다시 도전');
 }
 function visibleItemCount(){
-  return Math.min(run.escorts.length,run.escort?1:2);
+  if(run.escort)return Math.min(run.escorts.length,1);
+  const wingCount=run.support>0?run.wings.length:0; // 1.49: 지원 동료와 합쳐 화면에 최대 2명
+  return Math.min(run.escorts.length,Math.max(0,2-wingCount));
 }
 function wingX(i=0){
   const side=run.wings.length===2?(i===0?-1:1):run.escorts.length?1:(run.x>W*.7?-1:1);
@@ -2594,10 +2623,11 @@ function collectCompanion(id){
   let message=friend.name+' 동행!';
   const slot=r.escorts.indexOf(id);
   const wing=r.wings.indexOf(id);
-  if(slot!==-1||(r.support>0&&wing!==-1)){
+  const wingsFull=r.support>0&&!r.escort&&r.wings.length>=2; // 1.49: 지원 동료 2명이면 3번째 대신 보호막
+  if(slot!==-1||(r.support>0&&wing!==-1)||wingsFull){
     if(slot!==-1)r.escortHealth[slot]=escortBlocks;
-    message=r.shield?'+300':'보호막!';
-    r.shield=true;
+    message=r.shield>=shieldMax?'+300':'보호막 +'+shieldGain+'초';
+    gainShield(r);
     addScore(300);
   }else{
     const itemOrder=r.escortOrder.filter(member=>r.escorts.includes(member)); // 1.44b: 6초 지원 동료는 칸 계산에서 뺌
@@ -2984,6 +3014,21 @@ function hitSatellite(r,side,damage,color){
     r.pickup={text:'위성 격파 · 핵 개방 연장',color:'#ffe49a',time:1.25};
   }else playerHitFeedback(side,side.x,side.y,color);
 }
+function bossGifts(r,boss){ // 1.49: 보스전 중간 선물 — 체력 2/3에 동료, 1/3에 방패(기존 아이템과 별도)
+  if(boss.hp<=0)return;
+  if(!boss.giftFriend&&boss.hp<=boss.maxHp*2/3){
+    boss.giftFriend=true;
+    if(r.team.length&&!r.drops.some(d=>d.type==='companion')){
+      const available=r.team.filter(id=>!r.escorts.includes(id)&&!(r.support>0&&r.wings.includes(id)));
+      const pool=available.length?available:r.team;
+      r.drops.push({x:boss.x,y:boss.y+30,type:'companion',id:pool[Math.floor(Math.random()*pool.length)]});
+    }
+  }
+  if(!boss.giftShield&&boss.hp<=boss.maxHp/3){
+    boss.giftShield=true;
+    r.drops.push({x:boss.x,y:boss.y+30,type:'shield'});
+  }
+}
 function hitBoss(r,boss,damage,x,y){
   const previousHp=boss.hp;
   boss.hp=Math.max(0,boss.hp-damage);
@@ -3002,6 +3047,7 @@ function hitBoss(r,boss,damage,x,y){
     combatSound('stagger');
     burst(boss.x,boss.y,2,0,'#dfc2ff','heavy');
   }
+  bossGifts(r,boss);
   if(boss.hp===0){
     if(r.area===3){
       r.midBossCleared=true;
@@ -3174,6 +3220,7 @@ function update(dt){
   r.x=clamp(r.x+dx*step,22,W-22);
   r.y=clamp(r.y+dy*step,minY,maxY);
   r.bolt=Math.max(0,r.bolt-dt);r.comet=Math.max(0,r.comet-dt);
+  if(r.shield>0){r.shield=Math.max(0,r.shield-dt);if(!r.shield)r.shieldBreakAt=r.clock;} // 1.49: 보호막은 시간제
   r.preview=Math.max(0,r.preview-dt);
   updateFriendship(dt);
   if(r.pickup)r.pickup.time-=dt;
@@ -3390,8 +3437,9 @@ function update(dt){
       combatSound(run.shield?'block':'hurt');
       if(r.escort)r.rescueMistakes.add(r.area);
       vibrate(r.shield?12:r.power>0?18:34);
-      if(r.shield)r.shield=false;
-      else{
+      if(r.shield){ // 1.49: 보호막 시간 동안은 맞아도 막고 유지
+        burst(r.x,r.y-2,0,0,'#8fd6ff','shield');
+      }else{
         r.hurtFlash=.6; // 1.43: 맞은 티를 더 길게
         impact(0,9);
         if(r.power>0&&!(r.mode===0&&r.power===5)){r.power--;r.pickup={text:'무기 -1',color:'#ff6b8a',time:1,duration:1};} // 1.45: 깎인 걸 보여 줌 // 1.44: 쉬움은 무기 5단계 아래로 안 깎임(그때부터 하트)
@@ -3418,6 +3466,9 @@ function update(dt){
         itemPickup(full?'달빛 폭탄 +500':'달빛 폭탄 획득',itemColors.bomb);
         continue;
       }
+      if(d.type==='shield'){ // 1.49: 보스전 선물 방패
+        combatSound('pickup');gainShield(r);itemPickup('보호막 +'+shieldGain+'초',itemColors.shield);continue;
+      }
       const levelUp=d.type==='star'&&r.power<maxPower;
       combatSound(levelUp?'level':'pickup');
       const gainsShield=d.type==='star'&&r.power===maxPower;
@@ -3425,8 +3476,8 @@ function update(dt){
       else if(d.type==='comet'){r.comet=6;r.cometShot=0;}
       else if(d.type==='preview')r.preview=5;
       else if(r.power<maxPower)r.power++;
-      else r.shield=true;
-      itemPickup(d.type==='star'?(gainsShield?'보호막 획득':'무기 Lv. '+(r.power+1)):itemLabels[d.type],
+      else gainShield(r);
+      itemPickup(d.type==='star'?(gainsShield?'보호막 +'+shieldGain+'초':'무기 Lv. '+(r.power+1)):itemLabels[d.type],
         itemColors[d.type]);
     }
   }
@@ -3817,16 +3868,20 @@ function paintItem(d){
     ctx.strokeStyle='#ffcf70';ctx.lineCap='round';ctx.beginPath();
     ctx.moveTo(3,-7);ctx.quadraticCurveTo(4,-16,10,-13);ctx.stroke();
     ctx.fillStyle='#ffe7a2';pixelStar(11,-13,3);
-  }else if(d.type==='star'){ // 1.46: 별 → 'Lv + 다음 단계' 구슬(사용자 선택 O), 10단계면 보호막 표시
-    const shield=run.power>=maxPower;
-    ctx.fillStyle='#3a1d4f';ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,12.5,0,Math.PI*2);ctx.fill();
-    ctx.shadowBlur=0;ctx.fillStyle='#2a1640';ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.fill();
-    ctx.textAlign='center';ctx.textBaseline='middle';
+  }else if(d.type==='star'||d.type==='shield'){ // 1.46: 별 → 'Lv + 다음 단계' 구슬(사용자 선택 O), 10단계면 보호막 표시
+    const shield=d.type==='shield'||run.power>=maxPower;
+    // 1.49: 잘 안 보인다는 의견 → 밝게 채운 큰 구슬 + 진한 큰 글씨 + 뛰는 빛 고리
+    const orb=shield?'#8fd6ff':color,beat=.5+.5*Math.sin((run.clock||0)*7);
+    ctx.shadowBlur=12+beat*8;ctx.shadowColor=orb;
+    ctx.fillStyle=orb;ctx.globalAlpha=.32+beat*.22;ctx.beginPath();ctx.arc(0,0,18+beat*2.5,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=1;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,15,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle=orb;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(-4.5,-6,4.5,2.5,-.5,0,Math.PI*2);ctx.fill();
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#2a1238';
     if(shield){
-      ctx.fillStyle='#8fd6ff';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(6,-4);ctx.lineTo(5,3);ctx.lineTo(0,7);ctx.lineTo(-5,3);ctx.lineTo(-6,-4);ctx.closePath();ctx.fill();
+      shieldMark(ctx);
     }else{
-      ctx.fillStyle=color;ctx.font='900 12px system-ui';ctx.fillText('+1',0,1); // 1.47: 'Lv 숫자' → 크게 '+1'
+      ctx.font='900 19px system-ui';ctx.fillText('+1',-.4,1.2);ctx.fillText('+1',.4,1.2);
     }
     ctx.textBaseline='alphabetic';
   }else if(d.type==='bolt'){
@@ -4481,10 +4536,14 @@ function paint(){
   if(!run.invincible||run.hitStop>0||reducedMotion.matches||Math.floor(run.invincible*flicker)%2===0){
     const power=run.preview>0?maxPower:run.power;
     ship(ctx,run.x,run.y,power);
-    if(run.shield){
-      ctx.strokeStyle='#a9f9e8';ctx.lineWidth=2;
-      ctx.beginPath();ctx.arc(run.x,run.y-2,25,0,Math.PI*2);ctx.stroke();
-    }
+    if(run.shield>0&&(run.shield>1||Math.floor(run.shield*8)%2===0))paintShieldBubble(run.x,run.y-2); // 1.49: 사용자 선택 B(빛 방울+방패 배지)
+  }
+  const broke=run.clock-(run.shieldBreakAt??-9);
+  if(broke>=0&&broke<.4){ // 1.49: 보호막 깨짐 — 고리가 크게 퍼지며 사라짐
+    const k=broke/.4;
+    ctx.save();ctx.globalAlpha=1-k;ctx.shadowBlur=16;ctx.shadowColor='#8fd6ff';
+    ctx.strokeStyle='#e8fbff';ctx.lineWidth=6*(1-k)+1;
+    ctx.beginPath();ctx.arc(run.x,run.y-2,27+k*34,0,Math.PI*2);ctx.stroke();ctx.restore();
   }
   if(run.muzzle&&!reducedMotion.matches)muzzleFlash(run.x,run.y-20,run.muzzleWeapon,run.muzzle);
   const showWings=run.support>0&&!run.escort;
