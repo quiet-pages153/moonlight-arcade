@@ -262,8 +262,12 @@ function hud(){
   if(run.bolt>0)effects.push('연사 '+Math.ceil(run.bolt)+'초');
   if(run.comet>0)effects.push('유도 '+Math.ceil(run.comet)+'초');
   if(run.preview>0)effects.push('Lv.10 체험 '+Math.ceil(run.preview)+'초');
-  const weaponText=['무기 '+(run.power+1)+' · '+weapons[run.power].name,...effects].join(' · ');
-  if(get('weapon').textContent!==weaponText)get('weapon').textContent=weaponText;
+  // 1.46: 지금 무기 단계를 아이템과 같은 Lv 구슬로, 오르면 한 번 반짝
+  const weaponText=[weapons[run.power].name,...effects].join(' · ');
+  const weaponHtml='<span class="lvOrb'+(run.power>(run.shownPower??run.power)?' up':'')+'"><i>Lv</i><b>'+(run.power+1)+'</b></span>'+weaponText;
+  if(run.shownPower!==run.power||get('weapon').dataset.t!==weaponText){
+    get('weapon').innerHTML=weaponHtml;get('weapon').dataset.t=weaponText;run.shownPower=run.power;
+  }
   const wingNames=run.wings.map(id=>companions[id].name).join(' · ');
   const mission=run.breakthrough
     ? breakthroughLabel()
@@ -3055,11 +3059,23 @@ function paintCrystalShards(x,y,age){
   }
   ctx.restore();
 }
+function fillStar(x,y,r){ // 1.46: 경고 표시용 채운 다섯 꼭지 별
+  ctx.beginPath();
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.5:r;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}
+  ctx.closePath();ctx.fill();
+}
 function paintMothArrow(x,y,targetX,targetY){
   ctx.save();
+  // 1.46: 각진 화살표 → 통통한 꺾쇠 세 개(사용자 선택 C)
   ctx.translate(x,y);ctx.rotate(Math.atan2(targetY-y,targetX-x));
-  rescueShape(0,0,[[12,-9],[34,-9],[34,-16],[55,0],[34,16],[34,9],[12,9]],'#2d1029');
-  rescueShape(0,0,[[16,-5],[38,-5],[38,-9],[50,0],[38,9],[38,5],[16,5]],'#ff6e74');
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const step=reducedMotion.matches?0:Math.floor(run.clock*6)%3;
+  for(let i=0;i<3;i++){
+    const ox=18+i*17;ctx.globalAlpha=i===step?1:.55+i*.15;
+    ctx.beginPath();ctx.moveTo(ox,-9);ctx.lineTo(ox+9,0);ctx.lineTo(ox,9);
+    ctx.strokeStyle='#2d1029';ctx.lineWidth=11;ctx.stroke();
+    ctx.strokeStyle='#ff9ab8';ctx.lineWidth=6;ctx.stroke();
+  }
   ctx.restore();
 }
 function paintRescueMoth(m){
@@ -3135,14 +3151,19 @@ function paintItem(d){
     ctx.strokeStyle='#ffcf70';ctx.lineCap='round';ctx.beginPath();
     ctx.moveTo(3,-7);ctx.quadraticCurveTo(4,-16,10,-13);ctx.stroke();
     ctx.fillStyle='#ffe7a2';pixelStar(11,-13,3);
-  }else if(d.type==='star'){
-    ctx.beginPath();
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5-Math.PI/2,r=i%2?5:12;
-      if(i===0)ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);
-      else ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+  }else if(d.type==='star'){ // 1.46: 별 → 'Lv + 다음 단계' 구슬(사용자 선택 O), 10단계면 보호막 표시
+    const next=run.power+2,shield=run.power>=maxPower;
+    ctx.fillStyle='#3a1d4f';ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,12.5,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='#2a1640';ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);ctx.fill();
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    if(shield){
+      ctx.fillStyle='#8fd6ff';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(6,-4);ctx.lineTo(5,3);ctx.lineTo(0,7);ctx.lineTo(-5,3);ctx.lineTo(-6,-4);ctx.closePath();ctx.fill();
+    }else{
+      ctx.fillStyle='#ff9ab8';ctx.font='900 5.5px system-ui';ctx.fillText('Lv',0,-5);
+      ctx.fillStyle=color;ctx.font='900 '+(next>9?9:11)+'px system-ui';ctx.fillText(String(next),0,3);
     }
-    ctx.fill();
+    ctx.textBaseline='alphabetic';
   }else if(d.type==='bolt'){
     ctx.beginPath();ctx.moveTo(1,-13);ctx.lineTo(-8,1);ctx.lineTo(-2,1);
     ctx.lineTo(-4,13);ctx.lineTo(9,-3);ctx.lineTo(2,-3);ctx.fill();
@@ -3192,12 +3213,16 @@ function paintIntruderWarning(){
   const side=group.route==='side',rear=group.route==='rear';
   ctx.save();
   ctx.translate(side?(group.side<0?16:W-16):group.x,side?group.y:rear?H-16:16);
-  ctx.rotate(side?group.side*Math.PI/2:rear?0:Math.PI);
-  ctx.globalAlpha=reducedMotion.matches||Math.floor(run.clock*12)%2===0?1:.46;
-  ctx.fillStyle='#38132e';
-  ctx.beginPath();ctx.arc(0,0,20,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle=rear?'#ff408f':'#ff821f';
-  ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(14,10);ctx.lineTo(-14,10);ctx.closePath();ctx.fill();
+  // 1.46: 동그라미 속 삼각형 → 말풍선 '!'(사용자 선택 C), 꼬리가 적이 오는 쪽을 가리킴
+  const tailTurn=side?(group.side<0?Math.PI/2:-Math.PI/2):rear?0:Math.PI;ctx.rotate(tailTurn);
+  ctx.globalAlpha=reducedMotion.matches||Math.floor(run.clock*8)%2===0?1:.6;
+  ctx.fillStyle='#38132e';ctx.beginPath();ctx.ellipse(0,0,22,18,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-6,14);ctx.lineTo(0,27);ctx.lineTo(6,14);ctx.fill();
+  ctx.fillStyle=rear?'#ffc2dc':'#fff1b8';ctx.beginPath();ctx.ellipse(0,0,17,13,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-4,11);ctx.lineTo(0,21);ctx.lineTo(4,11);ctx.fill();
+  ctx.rotate(-tailTurn);
+  ctx.fillStyle='#38132e';ctx.font='900 17px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('!',0,1);ctx.textBaseline='alphabetic';
   ctx.restore();
 }
 function paintFormationWarnings(){
