@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script src="js/version.js?v=1.34"></script>
+<script src="js/version.js?v=1.35"></script>
 <script>
 (function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
 if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
@@ -177,7 +177,8 @@ background:#211039;box-shadow:inset 0 0 0 1px #58347d;color:#fff3df}
 .sb-mini{display:grid;grid-auto-columns:2.65cqw;grid-auto-rows:2.65cqw}
 .sb-mini img{display:block;width:100%;height:100%}
 #sb-test-tools{display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;color:#fff1cd;background:#372450;border:1px solid #906aba;border-radius:8px;padding:4px}
-#sb-test-level{font:inherit;color:inherit;background:#281c43;padding:5px;border-radius:6px}
+#sb-test-level,#sb-test-difficulty{font:inherit;color:inherit;background:#281c43;padding:5px;border-radius:6px}
+#sb-game:has(#sb-difficulty-picker:not([hidden])) #sb-test-tools{display:none}
 #sb-game #sb-test-start{padding-inline:9px;font-size:12px}
 .sb-records{display:grid;grid-template-columns:1fr 1fr;align-content:center;row-gap:.9cqw;padding-inline:1.5cqw;
 white-space:nowrap;font-size:max(11px,3.1cqw);font-variant-numeric:tabular-nums}
@@ -187,7 +188,16 @@ white-space:nowrap;font-size:max(11px,3.1cqw);font-variant-numeric:tabular-nums}
 .sb-records b{color:#ffe287}
 #sb-game #sb-audio-enable{position:absolute;z-index:2;top:3%;left:50%;translate:-50% 0;min-height:36px;
 padding-inline:14px;font-size:13px;border-color:#bb91e7;white-space:nowrap}
-#sb-reset-wins,#sb-open-test{width:100%;margin-top:5px}
+#sb-reset-wins,#sb-open-test,#sb-change-difficulty{width:100%;margin-top:5px}
+#sb-difficulty-label{color:#ffe287;font-size:max(10px,2.8cqw);font-weight:900}
+#sb-difficulty-picker{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:12px;overflow:auto;background:#100a20ed}
+#sb-difficulty-picker .panel{display:grid;gap:8px;padding:14px 12px}
+#sb-difficulty-title{margin-bottom:4px;font-size:1.25rem}
+#sb-game #sb-difficulty-picker button{min-height:56px;display:grid;place-content:center;gap:3px;padding:5px 8px;
+background:#452863;border:2px solid #c79cf6;color:#fff3df;font-size:1rem;touch-action:manipulation}
+#sb-game #sb-difficulty-picker button[aria-pressed="true"]{background:#ffe094;border-color:#ffe094;color:#241639}
+#sb-difficulty-picker button span{font-size:.81rem;font-weight:800}
+#sb-game #sb-difficulty-back{min-height:44px;font-size:.875rem}
 .sb-cabinet{position:relative;display:grid;justify-content:center;align-items:center;
 grid-template-columns:8.25cqw 73.5cqw 13cqw;gap:1.75cqw}
 .sb-pillar,#sb-gauge{height:100%;position:relative;border:.65cqw solid #7841a7;border-radius:1.6cqw;
@@ -300,7 +310,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="recordSummary"><span id="record"></span><span id="perfectRecords" role="img" aria-label="완벽 구출 기록 없음">◇◇◇◇◇</span></div>
 <div id="difficultyRecords" aria-label="난이도별 최고점"><span>쉬움 <b>0</b></span><span>보통 <b>0</b></span><span>어려움 <b>0</b></span></div>
 </div>
-<div class="homeRecords" id="home-block-records" hidden><span>최고점 <b id="home-block-score">0</b></span><span>최단 완주 <b id="home-block-time">—</b></span><span>완주 <b id="home-block-wins">0회</b></span></div>
+<div class="homeRecords" id="home-block-records" hidden><span><b id="home-block-level">쉬움</b></span><span>최고점 <b id="home-block-score">0</b></span><span>최단 완주 <b id="home-block-time">—</b></span><span>완주 <b id="home-block-wins">0회</b></span></div>
 <div class="homeRecords" id="home-pending-records" hidden>준비 중</div>
 <button id="album" aria-expanded="false" aria-controls="collection">구조 도감</button>
 </div>
@@ -375,6 +385,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </svg>
 <div id="sb-test-tools" hidden>
 <label for="sb-test-level">단계 테스트</label><select id="sb-test-level"></select>
+<select id="sb-test-difficulty" aria-label="테스트 난이도"><option value="easy">쉬움</option><option value="normal">보통</option><option value="hard">어려움</option></select>
 <button id="sb-test-start">선택 단계 시작</button>
 </div>
 <div class="sb-stage"><div class="sb-scene">
@@ -398,14 +409,23 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </div>
 <div id="sb-lesson-slot"><div id="sb-lesson" hidden><span id="sb-lesson-text"></span><button id="sb-skip">건너뛰기</button></div></div>
 <div class="sb-records">
-<span>시간 <b id="sb-clock">00:00.0</b></span>
+<span><strong id="sb-difficulty-label">쉬움</strong> · <b id="sb-clock" aria-label="플레이 시간">00:00.0</b></span>
 <span>최단 완주 <b id="sb-best-time">—</b></span>
 <span>완주 <b id="sb-wins">0회</b></span>
 <span>최고점 <b id="sb-best-score">0</b></span>
 </div>
 </div></div>
 <div id="sb-intro" hidden role="dialog" aria-modal="true" aria-labelledby="sb-intro-title"><div class="panel"><h2 id="sb-intro-title">별빛 블록</h2><p>좌우로 밀어 이동, 탭해서 회전. 아래로 짧게 밀면 두 칸, 길게 쓸면 즉시 낙하해요.</p><button id="sb-practice">연습하기</button><button id="sb-intro-skip">바로 시작</button></div></div>
-<div id="sb-panel" hidden role="dialog" aria-modal="true" aria-labelledby="sb-panel-title"><div class="panel"><h2 id="sb-panel-title"></h2><p id="sb-panel-message"></p><button id="sb-primary"></button><button id="sb-secondary"></button><button id="sb-mute" aria-label="효과음" aria-pressed="true">♪ 켬</button><button id="sb-music" aria-pressed="true">배경음악 켬</button><button id="sb-reset-wins" hidden>누적 완주 초기화</button><button id="sb-open-test" hidden>단계 테스트</button></div></div>
+<div id="sb-difficulty-picker" hidden role="dialog" aria-modal="true" aria-labelledby="sb-difficulty-title">
+<div class="panel">
+<h2 id="sb-difficulty-title">난이도 선택</h2>
+<button id="sb-difficulty-easy" type="button" aria-pressed="false">쉬움<span>지금 속도</span></button>
+<button id="sb-difficulty-normal" type="button" aria-pressed="false">보통<span>조금 빠르게</span></button>
+<button id="sb-difficulty-hard" type="button" aria-pressed="false">어려움<span>더 빠르게, 방해 줄 2단계부터</span></button>
+<button id="sb-difficulty-back" type="button">오락실</button>
+</div>
+</div>
+<div id="sb-panel" hidden role="dialog" aria-modal="true" aria-labelledby="sb-panel-title"><div class="panel"><h2 id="sb-panel-title"></h2><p id="sb-panel-message"></p><button id="sb-primary"></button><button id="sb-secondary"></button><button id="sb-change-difficulty" hidden>난이도 바꾸기</button><button id="sb-mute" aria-label="효과음" aria-pressed="true">♪ 켬</button><button id="sb-music" aria-pressed="true">배경음악 켬</button><button id="sb-reset-wins" hidden>누적 완주 초기화</button><button id="sb-open-test" hidden>단계 테스트</button></div></div>
 </section>
 <dialog id="soundPanel" aria-labelledby="soundTitle">
 <h2 id="soundTitle">소리 설정</h2>
@@ -417,8 +437,8 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="soundButtons"><button id="soundMute" type="button">음소거</button><button id="vibrationToggle" aria-pressed="true" type="button">진동 켬</button><button id="soundDone" type="button">닫기</button></div>
 </dialog>
 </main>
-<script src="js/arcade-home.js?v=1.34"></script>
-<script src="js/firework-bank.js?v=1.34"></script>
-<script src="js/moon-rabbit.js?v=1.34"></script>
-<script src="js/starlight-blocks.js?v=1.34"></script>
+<script src="js/arcade-home.js?v=1.35"></script>
+<script src="js/firework-bank.js?v=1.35"></script>
+<script src="js/moon-rabbit.js?v=1.35"></script>
+<script src="js/starlight-blocks.js?v=1.35"></script>
 </html>

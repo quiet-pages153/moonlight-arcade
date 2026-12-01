@@ -7,7 +7,8 @@ const field = get('field'), gauge = get('stars'), starSlots = [...gauge.children
 const width = 10, height = 18, unit = 32;
 const boardWidth = width * unit, boardHeight = height * unit;
 const activeModes = ['play','lesson'];
-const blockSoundStyle = 'a';
+// 'melody' = 별빛 멜로디 (review/블록멜로디듣기.html), 'a'/'b' = earlier low added layers.
+const blockSoundStyle = 'melody';
 const rowScores = [0,100,260,460,740];
 const ghostDash = [4,4], solidLine = [];
 const blockSymbols = {O:'✦',T:'◇',J:'☾',S:'✿'};
@@ -31,6 +32,13 @@ const testMode = typeof location !== 'undefined' && (new URLSearchParams(locatio
 const storageKey = testMode ? 'moonlight-starlight-blocks-test-v1' : 'moonlight-starlight-blocks-v1';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const empty = () => Array(width).fill(null);
+const difficulties = {
+  easy:{speed:1,attackShift:0,label:'쉬움'},
+  normal:{speed:.85,attackShift:0,label:'보통'},
+  hard:{speed:.75,attackShift:1,label:'어려움'}
+};
+const difficultyKeys = Object.keys(difficulties);
+const difficultyButtons = difficultyKeys.map(key => get('difficulty-'+key));
 let record = {score:0, combo:0, learned:false, muted:false, musicMuted:false, wins:0, bestTime:null};
 function readRecord() {
   try {
@@ -40,6 +48,12 @@ function readRecord() {
   catch { return {}; }
 }
 Object.assign(record, readRecord());
+if (!difficultyKeys.includes(record.difficulty)) record.difficulty = 'easy';
+// Keep the easy stats at the top level for the arcade home card and existing saves.
+record.byDifficulty = Object.fromEntries(difficultyKeys.slice(1).map(key => [
+  key,{score:0,combo:0,wins:0,bestTime:null,...record.byDifficulty?.[key]}
+]));
+const currentStats = () => state.difficulty === 'easy' ? record : record.byDifficulty[state.difficulty];
 const save = () => {
   try {
     localStorage.setItem(storageKey, JSON.stringify(record));
@@ -48,7 +62,7 @@ const save = () => {
 let state, frameId, lastTime, pointer, audio;
 const fallTimes = [910,660,500,400,340,290,255,225,200,180];
 const finishLines = 60;
-const fallInterval = level => fallTimes[level-1];
+const fallInterval = (level, difficulty) => Math.round(fallTimes[level-1]*difficulties[difficulty].speed);
 function formatTime(ms) {
   const tenths = Math.floor(ms/100);
   return String(Math.floor(tenths/600)).padStart(2,'0')+':'+
@@ -299,6 +313,91 @@ function addedSound(id, bus, mode, time, variation, comboTier) {
   }
 }
 
+// Starlight melody layer (C major pentatonic, mid register so phone speakers carry it).
+const melodyScale = [64,67,69,72,74,76,79,81,84,86,88];
+const melodyColors = [[.10,.025],[.30,.09],[.17,.04],[.38,.12]];
+const melodyTaps = [3,5,2,6,4,1,5,2];
+function melody(id, playback, time, variation = 0, count = 1) {
+  function note(step, offset, volume, duration, color = 1) {
+    const frequency = 440*2**((melodyScale[step]-69)/12);
+    const [second, third] = melodyColors[color];
+    const start = time+offset;
+    [[1,1,1],[2,second,.59],[3,third,.40]].forEach(([ratio, gain, tail]) => {
+      const wave = audio.createOscillator(), envelope = audio.createGain();
+      const end = start+duration*tail;
+      wave.frequency.value = frequency*ratio;
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(volume*gain, start+.006);
+      envelope.gain.exponentialRampToValueAtTime(.0001, end-.008);
+      envelope.gain.linearRampToValueAtTime(0, end);
+      wave.connect(envelope).connect(playback.bus);
+      const voice = {wave, gain:envelope, id:playback.id};
+      addedSoundVoices.add(voice);
+      wave.onended = () => { addedSoundVoices.delete(voice); wave.disconnect(); envelope.disconnect(); };
+      wave.start(start);
+      wave.stop(end);
+    });
+  }
+  const phrase = (steps, start, spacing, volume, duration, color) =>
+    steps.forEach((step, index) => note(step, start+spacing*index, volume, duration, color));
+  if (['move','rotate','drop','land','hard'].includes(id)) {
+    const [phase, gain, length] = {
+      move:[0,.023,.20], rotate:[1,.060,.22], drop:[2,.054,.20], land:[3,.078,.23], hard:[4,.142,.32]
+    }[id];
+    note(melodyTaps[(variation+phase)%melodyTaps.length], 0, gain, length, variation%melodyColors.length);
+    if (id === 'hard') note(1, .045, .051, .29, 0);
+    return;
+  }
+  if (id.startsWith('clear')) {
+    const lines = Math.min(4,Number(id.slice(5)));
+    phrase([3,4,5,7].slice(0,lines), .018, .094, .108+lines*.027, .33+lines*.034, lines-1);
+    if (lines === 4) phrase([3,5,8], .39, .011, .094, .46, 2);
+    return;
+  }
+  switch (id) {
+    case 'combo':
+      // Long combos keep the last 10 rising notes so the run stays about one second.
+      for (let i = Math.max(0,count-10); i < count; i++) {
+        const step = i%8, offset = .025+(i-Math.max(0,count-10))*.104;
+        note(step, offset, count >= 10 ? .176 : .15, .32, 2);
+        if (count >= 5) note(step+2, offset, .050, .34, 0);
+        if (count >= 10) note(step+3, offset, .042, .39, 1);
+      }
+      break;
+    case 'level': {
+      const high = count >= 10;
+      phrase(high ? [3,5,6,7,8] : [3,5,6,8], 0, .095, .16, .44, 2);
+      phrase(high ? [1,3,5,10] : count >= 6 ? [1,3,5] : [3], high ? .38 : .285, 0, .070, .52, 1);
+      break;
+    }
+    case 'charge3': phrase([2,3,6], 0, .085, .145, .39, 1); break;
+    case 'charge5':
+      phrase([2,3,5,6,8], 0, .076, .168, .45, 2);
+      phrase([3,5,6], .304, 0, .063, .53, 1);
+      break;
+    case 'vertical': phrase([10,9,8,7,6,5,4,3], .055, .040, .17, .30, 2); break;
+    case 'cross':
+      note(5, .055, .18, .43, 2);
+      for (let i = 1; i <= 4; i++) {
+        const offset = .055+i*.058;
+        note(5-i, offset, .115, .44, 0);
+        note(5+i, offset, .104, .52, 2);
+      }
+      phrase([10,8,6], .33, .042, .038, .62, 1);
+      break;
+    case 'danger':
+      note(4, 0, .13, .34, 0);
+      note(3, .18, .115, .39, 0);
+      break;
+    case 'win':
+      [3,5,6,8,7,9,8,10].forEach((step, i) =>
+        note(step, [0,.085,.17,.255,.37,.46,.55,.69][i], .18, i === 7 ? .54 : .37, 2));
+      phrase([3,5,6,8], .69, 0, .067, .54, 1);
+      break;
+    case 'lose': phrase([6,5,2,0], 0, .142, .13, .48, 0); break;
+  }
+}
+
 let addedSoundOutput, addedSoundBus;
 let lastMoveSound = -Infinity;
 const soundVariations = new Map();
@@ -319,14 +418,29 @@ function cancelAddedSounds(id) {
   }
 }
 
-function playAddedSound(id, delay = 0, comboTier) {
+function playAddedSound(id, delay = 0, comboTier, count = 1) {
   if (record.muted || audio?.state !== 'running' || state.mode === 'paused') return;
   if (id === 'move') {
     const now = performance.now();
     if (now-lastMoveSound < 110) return;
     lastMoveSound = now;
   }
-  if (!addedSoundBus) {
+  if (!addedSoundBus && blockSoundStyle === 'melody') {
+    // Same chain as the preview page: lowpass 2.2kHz -> gain .8 -> gentle compressor.
+    addedSoundBus = audio.createBiquadFilter();
+    addedSoundBus.type = 'lowpass';
+    addedSoundBus.frequency.value = 2200;
+    addedSoundBus.Q.value = Math.SQRT1_2;
+    addedSoundOutput = audio.createGain();
+    addedSoundOutput.gain.value = .8;
+    const compressor = audio.createDynamicsCompressor();
+    compressor.threshold.value = -16;
+    compressor.knee.value = 16;
+    compressor.ratio.value = 4;
+    compressor.attack.value = .004;
+    compressor.release.value = .12;
+    addedSoundBus.connect(addedSoundOutput).connect(compressor).connect(audio.destination);
+  } else if (!addedSoundBus) {
     addedSoundBus = audio.createDynamicsCompressor();
     addedSoundBus.threshold.value = -7;
     addedSoundBus.knee.value = 2;
@@ -347,7 +461,11 @@ function playAddedSound(id, delay = 0, comboTier) {
     addedSoundBus.connect(addedSoundOutput).connect(limiterInput).connect(limiter).connect(audio.destination);
   }
   const variation = soundVariations.get(id) ?? 0;
-  soundVariations.set(id,(variation+1)%variations.length);
+  soundVariations.set(id,(variation+1)%8);
+  if (blockSoundStyle === 'melody') {
+    melody(id,{bus:addedSoundBus,id},audio.currentTime+delay,variation,count);
+    return;
+  }
   addedSound(id,{bus:addedSoundBus,id},blockSoundStyle,audio.currentTime+delay,variation,comboTier);
 }
 
@@ -363,12 +481,15 @@ function landingSound(hard, clearing) {
 function update() {
   const score = get('score');
   get('clock').textContent = formatTime(state.runTime);
-  get('wins').textContent = record.wins+'회';
-  get('best-score').textContent = record.score.toLocaleString('ko-KR');
-  get('best-time').textContent = record.bestTime === null ? '—' : formatTime(record.bestTime);
+  const stats = currentStats();
+  get('difficulty-label').textContent = difficulties[state.difficulty].label;
+  get('wins').textContent = stats.wins+'회';
+  get('best-score').textContent = stats.score.toLocaleString('ko-KR');
+  get('best-time').textContent = stats.bestTime === null ? '—' : formatTime(stats.bestTime);
   get('reset-wins').hidden = state.mode !== 'paused';
+  get('change-difficulty').hidden = state.mode !== 'paused';
   get('open-test').hidden = testMode || state.mode !== 'paused';
-  get('reset-wins').disabled = record.wins === 0;
+  get('reset-wins').disabled = stats.wins === 0;
   score.textContent = state.score.toLocaleString('ko-KR');
   score.setAttribute('data-wide',score.textContent.length > 5 ? 'true' : 'false');
   get('level').textContent = state.level;
@@ -413,8 +534,9 @@ function updatePowers() {
   canvas.classList.toggle('sb-full',state.charge === 5);
 }
 function remember() {
-  record.score = Math.max(record.score,state.score);
-  record.combo = Math.max(record.combo,state.bestCombo);
+  const stats = currentStats();
+  stats.score = Math.max(stats.score,state.score);
+  stats.combo = Math.max(stats.combo,state.bestCombo);
   save();
 }
 function panel(title, message, primary, secondary = '오락실') {
@@ -433,22 +555,23 @@ function finish(won = false) {
   clearChargeFlights();
   if (/^(세로|십자) 삭제 준비!$/.test(get('notice').textContent)) state.toastUntil = 0;
   shell.classList.toggle('sb-ended',true);
+  const stats = currentStats();
   if (won) {
-    record.wins++;
-    if (record.bestTime === null || state.runTime < record.bestTime) record.bestTime = state.runTime;
+    stats.wins++;
+    if (stats.bestTime === null || state.runTime < stats.bestTime) stats.bestTime = state.runTime;
   }
   remember();
   panel(won ? '60줄 완주!' : '별빛 결산',
-    '점수 '+state.score.toLocaleString('ko-KR')+' · '+Math.min(state.lines,finishLines)+'줄'+
-    '\n플레이 시간 '+formatTime(state.runTime)+' · 누적 완주 '+record.wins+'회'+
-    '\n최고점 '+record.score.toLocaleString('ko-KR')+
-    ' · 최단 완주 '+(record.bestTime === null ? '—' : formatTime(record.bestTime)),
+    difficulties[state.difficulty].label+' · 점수 '+state.score.toLocaleString('ko-KR')+' · '+Math.min(state.lines,finishLines)+'줄'+
+    '\n플레이 시간 '+formatTime(state.runTime)+' · 누적 완주 '+stats.wins+'회'+
+    '\n최고점 '+stats.score.toLocaleString('ko-KR')+
+    ' · 최단 완주 '+(stats.bestTime === null ? '—' : formatTime(stats.bestTime)),
     '다시 도전');
   playAddedSound(won ? 'win' : 'lose');
   sound(won ? [523,659,784,1047] : [392,330,262]);
   update();
 }
-function start(lesson = !record.learned, level = 1) {
+function start(lesson, level = 1, difficulty = lesson ? 'easy' : record.difficulty) {
   cancelAddedSounds();
   sound([]);
   lastSoftDrop = -Infinity;
@@ -458,11 +581,13 @@ function start(lesson = !record.learned, level = 1) {
   canvas.classList.remove('sb-shake','sb-shake-small','sb-shake-big');
   document.getElementById('home').hidden = true;
   shell.hidden = false;
+  get('difficulty-picker').hidden = true;
+  stage.inert = false;
   layoutPending = true;
   shell.classList.toggle('sb-ended',false);
   get('intro').hidden = get('panel').hidden = get('notice').hidden = true;
   get('lesson').hidden = !lesson;
-  state = {board:Array.from({length:height},empty), queue:[], active:null, mode:lesson?'lesson':'play',
+  state = {board:Array.from({length:height},empty), queue:[], active:null, mode:lesson?'lesson':'play', difficulty,
     score:0, lines:(level-1)*6, combo:0, bestCombo:0, level, charge:0, target:null, flash:null, lessonPlaced:false,
     runTime:0, clockTenth:0, placements:0, attacks:[], chargeFlights:[]};
   if (lesson) {
@@ -471,7 +596,7 @@ function start(lesson = !record.learned, level = 1) {
     get('lesson-text').textContent = '판을 옆으로 밀어 점선을 빈틈에 맞춘 뒤 떨어뜨려 보세요.';
     get('skip').textContent = '건너뛰기';
   }
-  if (level > 1) planAttacks(level);
+  if (level > 1) planAttacks(attackLevel(level));
   spawn();
   update();
   canvas.focus({preventScroll:true});
@@ -480,7 +605,7 @@ function start(lesson = !record.learned, level = 1) {
 }
 function leave() {
   cancelAddedSounds();
-  if (state.mode !== 'lesson') remember();
+  if (state && state.mode !== 'lesson') remember();
   cancelAnimationFrame(frameId);
   clearChargeFlights();
   pointer = null;
@@ -493,8 +618,49 @@ function leave() {
 function completeLesson() {
   record.learned = true;
   save();
-  start(false);
+  showDifficultyPicker();
 }
+let selectedDifficulty = 0;
+function highlightDifficulty(index, focus = true) {
+  selectedDifficulty = index;
+  difficultyButtons.forEach((button,i) => button.setAttribute('aria-pressed',String(i === index)));
+  if (focus) difficultyButtons[index].focus({preventScroll:true});
+}
+function showDifficultyPicker() {
+  if (state?.mode === 'paused') remember();
+  cancelAnimationFrame(frameId);
+  cancelAddedSounds();
+  clearChargeFlights();
+  pointer = null;
+  state = null;
+  document.getElementById('home').hidden = true;
+  shell.hidden = false;
+  get('intro').hidden = get('panel').hidden = true;
+  stage.inert = true;
+  get('difficulty-picker').hidden = false;
+  syncMusic();
+  showAudioPrompt();
+  highlightDifficulty(difficultyKeys.indexOf(record.difficulty));
+}
+function selectDifficulty(key) {
+  record.difficulty = key;
+  save();
+}
+difficultyButtons.forEach((button,i) => {
+  button.onfocus = () => highlightDifficulty(i,false);
+  button.onclick = () => {
+    const key = difficultyKeys[i];
+    if (testMode) {
+      get('test-difficulty').value = key;
+      get('test-difficulty').onchange();
+      get('test-start').click();
+      return;
+    }
+    selectDifficulty(key);
+    start(false);
+  };
+});
+get('difficulty-back').onclick = leave;
 function showLanding(active, hard, distance) {
   state.impact = {
     cells:active.cells.map(([x,y])=>[x+active.x,y+active.y]), type:active.type,
@@ -510,6 +676,8 @@ function contactFloor() {
     state.elapsed = 0;
   }
 }
+// Shifted levels past the table (hard 10 -> 11) schedule nothing, so the level-10 pattern is never booked twice.
+const attackLevel = level => level+difficulties[state.difficulty].attackShift;
 function planAttacks(level) {
   const pattern = attacksByLevel[level];
   if (!pattern) return;
@@ -662,7 +830,7 @@ function locked(hard = false, distance = 0) {
   }
   if (!riseDue()) return;
   if (state.level > previousLevel) {
-    planAttacks(state.level);
+    planAttacks(attackLevel(state.level));
   }
   if (full.length) {
     state.active = null;
@@ -958,7 +1126,7 @@ function beginClear(board, rows, active, combo, charge = 0, points) {
   }
   if (ordered.length) {
     playAddedSound('clear'+ordered.length);
-    if (combo > 1) playAddedSound('combo',(lastHit-clearWindup)/1000+.035,[1,2,4][comboStep(combo)-1]);
+    if (combo > 1) playAddedSound('combo',(lastHit-clearWindup)/1000+.035,[1,2,4][comboStep(combo)-1],combo);
   }
   const time = audio.currentTime+clearWindup/1000;
   ordered.forEach((_,index) => {
@@ -1092,7 +1260,7 @@ function drawClearTitle(flash, elapsed, duration) {
 function showLevelUp(chain = false) {
   const start = state.flash.start+state.flash.lastHit+105;
   state.levelEffect = {start,label:'단계 '+state.level+'!',legacySound:!chain};
-  playAddedSound('level',Math.max(0,start-performance.now())/1000);
+  playAddedSound('level',Math.max(0,start-performance.now())/1000,undefined,state.level);
 }
 
 function drawLevelUp(now) {
@@ -1675,7 +1843,7 @@ function tick(now) {
     } else if (!flying) {
       if (state.resets < 8) state.lockTime = 0;
       state.elapsed += delta;
-      const interval = fallInterval(state.level);
+      const interval = fallInterval(state.level,state.difficulty);
       if (state.elapsed >= interval) {
         state.elapsed -= interval;
         action('down',false);
@@ -1713,6 +1881,7 @@ function closeAim() {
   canvas.focus({preventScroll:true});
 }
 function pause(exit = false) {
+  if (!state) { if (exit) leave(); return; }
   if (state.mode === 'ended' || state.mode === 'intro') { if (exit) leave(); return; }
   if (state.mode === 'aim') closeAim();
   if (state.mode === 'lesson') { if(exit) leave(); return; }
@@ -1740,13 +1909,16 @@ get('open-test').onclick = () => {
   window.open(url.href,'_blank','noopener');
 };
 get('reset-wins').onclick = () => {
-  if (state.mode !== 'paused' || record.wins === 0) return;
+  if (state?.mode !== 'paused') return;
+  const stats = currentStats();
+  if (stats.wins === 0) return;
   if (!window.confirm('누적 완주 횟수를 0회로 초기화할까요? 최고점과 최단 완주 기록은 유지됩니다.')) return;
-  record.wins = 0;
+  stats.wins = 0;
   save();
   update();
   get('primary').focus();
 };
+get('change-difficulty').onclick = showDifficultyPicker;
 get('skip').onclick = completeLesson;
 get('music').onclick = () => { record.musicMuted = !record.musicMuted; save(); update(); };
 get('practice').onclick = () => start(true);
@@ -1851,7 +2023,7 @@ function advancePower(now) {
     if (state.level > previousLevel) showLevelUp(true);
     state.flash.gravity = gravity.tiles;
     power.until = state.flash.start+state.flash.lastHit+(reducedMotion.matches ? 0 : powerSettle);
-    if (state.level > previousLevel && state.lines < finishLines) planAttacks(state.level);
+    if (state.level > previousLevel && state.lines < finishLines) planAttacks(attackLevel(state.level));
     toast('별빛 연쇄 ×'+power.chain);
     remember();
     update();
@@ -1885,7 +2057,7 @@ function advancePower(now) {
 get('primary').onclick = () => {
   if (state.mode === 'ended') {
     if (testMode) get('test-start').click();
-    else start(false);
+    else start(false,1,state.difficulty);
   }
   else {
     get('panel').hidden = true;
@@ -1971,6 +2143,21 @@ canvas.onpointerup = event => {
 canvas.onpointercancel = canvas.onlostpointercapture = () => { pointer = null; };
 document.addEventListener('keydown', event => {
   if (shell.hidden) return;
+  if (event.target.closest?.('select,input,textarea')) return;
+  if (!state) {
+    const {key} = event;
+    if (key === 'Escape') leave();
+    else if (['1','2','3'].includes(key)) highlightDifficulty(Number(key)-1);
+    else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const step = key === 'ArrowLeft' ? -1 : 1;
+      highlightDifficulty((selectedDifficulty+step+difficultyKeys.length)%difficultyKeys.length);
+    } else if (key === 'Enter' || key === ' ') {
+      if (event.target === get('difficulty-back')) return;
+      if (!event.repeat) difficultyButtons[selectedDifficulty].click();
+    } else return;
+    event.preventDefault();
+    return;
+  }
   if (event.key === 'Escape') {
     event.preventDefault();
     if (state.mode === 'aim') closeAim();
@@ -2013,29 +2200,40 @@ document.addEventListener('keydown', event => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && !shell.hidden) pause(); });
 window.moonlightArcade.register('blocks',{start:() => {
   if (testMode) { get('test-start').click(); return; }
-  start();
-  if (!record.learned) {
-    state.mode = 'intro';
-    pointer = null;
-    get('lesson').hidden = true;
-    get('intro').hidden = false;
-    get('practice').focus();
-    update();
-  }
+  if (record.learned) { showDifficultyPicker(); return; }
+  start(true);
+  state.mode = 'intro';
+  pointer = null;
+  get('lesson').hidden = true;
+  get('intro').hidden = false;
+  get('practice').focus();
+  update();
 }});
 if (testMode) {
   const picker = get('test-level');
-  fallTimes.forEach((ms,index) => {
+  const difficultyPicker = get('test-difficulty');
+  difficultyPicker.value = record.difficulty;
+  fallTimes.forEach((_,index) => {
     const option = document.createElement('option');
     option.value = index+1;
-    option.textContent = (index+1)+'단계 · '+(ms/1000)+'초';
     picker.append(option);
   });
+  const updateTestIntervals = () => {
+    for (const option of picker.options) {
+      const level = Number(option.value);
+      option.textContent = level+'단계 · '+(fallInterval(level,difficultyPicker.value)/1000)+'초';
+    }
+  };
+  difficultyPicker.onchange = updateTestIntervals;
+  updateTestIntervals();
   picker.value = fallTimes.length;
   shell.classList.add('sb-testing');
   audioNeedsTap = true;
   get('test-tools').hidden = false;
-  get('test-start').onclick = () => start(false,Number(picker.value));
+  get('test-start').onclick = () => {
+    selectDifficulty(difficultyPicker.value);
+    start(false,Number(picker.value));
+  };
   start(false,Number(picker.value));
 }
 })();

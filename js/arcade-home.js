@@ -115,7 +115,10 @@ function refreshHomeRecords(){
     get('album').setAttribute('aria-expanded','false');
   }
   if(blocks){
-    const {score=0,bestTime=null,wins=0}=readBlocksRecord();
+    const saved=readBlocksRecord();
+    const level=['normal','hard'].includes(saved.difficulty)?saved.difficulty:'easy';
+    const {score=0,bestTime=null,wins=0}=level==='easy'?saved:(saved.byDifficulty?.[level]||{});
+    get('home-block-level').textContent={easy:'쉬움',normal:'보통',hard:'어려움'}[level];
     get('home-block-score').textContent=Number(score).toLocaleString('ko-KR');
     const tenths=Math.floor(bestTime/100);
     const minutes=String(Math.floor(tenths/600)).padStart(2,'0');
