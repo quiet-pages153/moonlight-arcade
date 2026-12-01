@@ -4,13 +4,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.35",
+  "version": "1.36",
   "date": "2026-12-01",
   "notes": [
-    "별빛 블록에 난이도 선택이 생겼어요: 쉬움(지금 속도)·보통(15% 빠르게)·어려움(25% 빠르게, 방해 줄 2단계부터).",
-    "기록(최고점·최단 완주·완주)은 난이도마다 따로 남아요. 지금까지 기록은 '쉬움'으로 이어져요.",
-    "별빛 블록 소리가 '별빛 멜로디'로 바뀌었어요: 줄 수·콤보·단계가 오를수록 음이 올라가고 화음이 두꺼워져요.",
-    "일시정지 창에서 난이도를 바꿀 수 있어요."
+    "달빛 토끼 동료 구출이 다시 바뀌었어요: 나방 방패의 틈을 노려 수정을 깨면, 구한 동료와 5초 동안 합동 반격을 해요.",
+    "구출 나방이 흩어져서 돌진하고, 양옆에서 둘러싸 쏘고, 조준해 쏴요(빨간 화살표로 미리 알려 줘요).",
+    "3구역 보스 이름이 \"중간 보스 · 달그림자\"로 바뀌고, 체력과 공격이 강해졌어요.",
+    "적이 터질 때 둥글고 묵직한 \"퍼엉\" 소리가 나요."
   ]
 };
 </script>
@@ -887,7 +887,7 @@ function hud(){
   get('bossHud').hidden=!(boss?.hp>0);
   if(boss?.hp>0){
     const ratio=Math.round(100*boss.hp/boss.maxHp);
-    get('bossName').textContent=run.area===5?'최종 보스':'달그림자';
+    get('bossName').textContent=boss.name;
     get('bossFill').style.width=ratio+'%';
     get('bossMeter').setAttribute('aria-valuenow',String(ratio));
   }
@@ -907,9 +907,9 @@ function hud(){
       ? (run.stage===0?'구역 이동 · 기습 편대':'교차 편대')
       : '방패 편대 · '+(run.extra.broken?'방패 해제!':(run.extra.side<0?'왼쪽':'오른쪽')+' 빈틈 / 빛나는 지휘 별'))
     :run.escort
-    ? companion().name+' 구출 · '+(run.escort.result||'달빛 줄')
+    ? companion().name+' 구출 · '+(run.escort.result==='counter'?'합동 반격!':run.escort.result==='join'?'편대 합류 중':'수정 방패')
     : run.boss
-      ? (run.area===5?'최종 보스':'중간보스 달그림자')+' · '+(run.boss.open?'핵이 열렸어요!':wingNames||'공격을 피하세요')
+      ? run.boss.name+' · '+(run.boss.open?'핵이 열렸어요!':wingNames||'공격을 피하세요')
       : run.area+'/5구역 · 편대 '+run.stage+'/'+formationWaves+(run.support>0?' · '+wingNames+' 지원':'');
   if(get('mission').textContent!==mission)get('mission').textContent=mission;
   const weight=run.escort?'700':'';
@@ -1386,8 +1386,10 @@ function playKillSound(now,heavy=false){
       samples[i]=((Math.random()*2-1)*.62+Math.sin(t*6*Math.PI)*.38)*(1-t)**2;
     }
   }
-  playCombatBuffer(killNoise,.27,now);
-  playCombatBuffer(shotClickBuffer(),.13,now);
+  // 1.35 (사용자 선택 H): 날카로운 '딱' 부분만 절반, 나머지 기존 소리는 그대로 + 둥근 '퍼엉' 덧소리
+  playCombatBuffer(killNoise,.27*killCrack,now);
+  playCombatBuffer(shotClickBuffer(),.13*killCrack,now);
+  playRoundBoom(now,heavy);
   soundLayers(killThump,1,now,.004);
   const length=heavy?.18:.13;
   const burstIndex=Number(heavy);
@@ -1401,11 +1403,70 @@ function playKillSound(now,heavy=false){
     }
     killBursts[burstIndex]=buffer;
   }
-  playCombatBuffer(killBursts[burstIndex],heavy?.83:.66,now,effectsBus,heavy?950:1350);
+  playCombatBuffer(killBursts[burstIndex],(heavy?.83:.66)*killCrack,now,effectsBus,heavy?950:1350);
   soundLayers([[160,45,length,heavy?.58:.44,'sine']],1,now,.006);
   duckShots(now,heavy?.15:.105);
 }
 const killThump=[[119,43,.15,.20,'sine']];
+// 둥근 '퍼엉': 찌그러뜨린 낮은 삼각파(배음이 300~900Hz라 폰 스피커에서도 들림) + 저역 잡음.
+// 리미터에 눌리지 않게 따로 연결, 1.8kHz 저역 통과로 날카로운 소리 없음.
+const killCrack=.45;
+const boomPitches=[1,.78,1.18,.89,1.12,.83],boomLengths=[1,.76,1.13,.86,1.05,.8];
+let boomBus,boomIndex=0;
+const boomClipCurve=Float32Array.from({length:2049},(_,i)=>.89*Math.tanh(2.8*(i/1024-1)));
+const boomPunchCurve=Float32Array.from({length:2049},(_,i)=>{const s=i/1024-1;return Math.tanh(2*s+.8*s*s);});
+function boomFilter(type,frequency,q=-3){
+  const filter=audioContext.createBiquadFilter();
+  filter.type=type;filter.frequency.value=frequency;filter.Q.value=q;
+  return filter;
+}
+function playRoundBoom(time,heavy){
+  if(!soundOn||!effectsVolume||audioContext?.state!=='running')return;
+  if(!boomBus){
+    boomBus=audioContext.createGain();
+    const clip=audioContext.createWaveShaper();
+    clip.curve=boomClipCurve;clip.oversample='2x';
+    boomBus.connect(clip).connect(boomFilter('lowpass',1800,-6)).connect(audioContext.destination);
+  }
+  boomBus.gain.value=.5*effectsVolume/78;
+  const i=boomIndex++%boomPitches.length;
+  const pitch=boomPitches[i]*(heavy?.84:1);
+  const length=.3*boomLengths[i]*(heavy?1.25:1);
+  const level=heavy?1.15:1;
+  const body=audioContext.createGain();
+  body.gain.setValueAtTime(0,time);
+  body.gain.linearRampToValueAtTime(1.7*level,time+.007);
+  body.gain.exponentialRampToValueAtTime(.45*level,time+length*.35);
+  body.gain.exponentialRampToValueAtTime(.01,time+length-.01);
+  body.gain.linearRampToValueAtTime(0,time+length);
+  const shape=audioContext.createWaveShaper();
+  shape.curve=boomPunchCurve;shape.oversample='2x';
+  const high=boomFilter('highpass',150),low=boomFilter('lowpass',1100);
+  shape.connect(high).connect(low).connect(body).connect(boomBus);
+  const tones=[1,1.013].map(detune=>{
+    const tone=audioContext.createOscillator();
+    tone.type='triangle';
+    tone.frequency.setValueAtTime(230*pitch*detune,time);
+    tone.frequency.exponentialRampToValueAtTime(78*pitch*detune,time+length*.8);
+    tone.connect(shape);tone.start(time);tone.stop(time+length);
+    return tone;
+  });
+  tones[0].onended=()=>{for(const node of [...tones,shape,high,low,body])node.disconnect();};
+  const noiseLength=length*.85,noiseStart=time+.004;
+  const noise=audioContext.createBufferSource();
+  noise.buffer=audioContext.createBuffer(1,Math.ceil(noiseLength*audioContext.sampleRate),audioContext.sampleRate);
+  const samples=noise.buffer.getChannelData(0);
+  for(let k=0;k<samples.length;k++)samples[k]=Math.random()*2-1;
+  const envelope=audioContext.createGain();
+  envelope.gain.setValueAtTime(0,noiseStart);
+  envelope.gain.linearRampToValueAtTime(1.9*level,noiseStart+.026);
+  envelope.gain.exponentialRampToValueAtTime(1.9*level*.018,noiseStart+noiseLength-.012);
+  envelope.gain.linearRampToValueAtTime(0,noiseStart+noiseLength);
+  const nh=boomFilter('highpass',130*pitch),nl1=boomFilter('lowpass',Math.min(560,520*pitch)),nl2=boomFilter('lowpass',Math.min(560,520*pitch));
+  noise.connect(nh).connect(nl1).connect(nl2).connect(envelope).connect(boomBus);
+  noise.start(noiseStart);
+  noise.onended=()=>{for(const node of [noise,nh,nl1,nl2,envelope])node.disconnect();};
+}
 function playCombatBuffer(buffer,gain,now,bus=effectsBus,lowpass){
   const source=audioContext.createBufferSource(),volume=audioContext.createGain();
   source.buffer=buffer;volume.gain.setValueAtTime(gain,now);
@@ -1496,10 +1557,11 @@ function home(){
     return li;
   }));
 }
-const rescueInstruction='아래에 머물러 끌어와요!';
-const moonlineConnect=[[135,92,.30,.15,'sine']];
-const moonlineChime=[[440,392,.18,.095,'sine'],[660,587,.14,.035,'sine']];
-const moonlineShatter=[[660,440,.32,.10,'sine'],[880,660,.27,.075,'sine',.06]];
+const rescueInstruction='수정을 깨서 동료를 구해요!';
+const crystalTick=[[380,145,.058,.16,'sine']];
+const crystalCrash=[[135,43,.38,.43,'sine'],[260,64,.24,.19,'sine']];
+const counterBody=[[170,62,.42,.29,'sine'],[330,165,.22,.10,'sine']];
+const recruitChime=[[660,440,.32,.10,'sine'],[880,660,.27,.075,'sine',.06]];
 function setWings(ids){
   const r=run;
   r.escortOrder=r.escortOrder.filter(id=>r.escorts.includes(id));
@@ -1553,7 +1615,7 @@ function recruit(){
     perfectRescues.add(id);
     try{localStorage.setItem(challengeKey,JSON.stringify([...perfectRescues]));}catch{}
   }
-  combatSound('rescue');soundLayers(moonlineShatter);vibrate([20,45,26]);
+  combatSound('rescue');soundLayers(recruitChime);vibrate([20,45,26]);
   syncBattleTone();
 }
 function advanceArea(){
@@ -1567,8 +1629,10 @@ function makeBoss(){
   resetBombEffects();
   const final=run.area===5;
   const profile=pressure[run.mode];
-  const hp=Math.round(Math.round(profile.bossHp[final?1:0]*(final?1.6:1.3))*bossDurability);
-  run.boss={x:W/2,y:final?126:118,hp,maxHp:hp,open:false};
+  const baseHp=Math.round(Math.round(profile.bossHp[final?1:0]*(final?1.6:1.3))*bossDurability);
+  const hp=final?baseHp:Math.round(baseHp*1.8);
+  const name=final?'최종 보스':'중간 보스 · 달그림자';
+  run.boss={x:W/2,y:final?126:118,hp,maxHp:hp,open:false,name};
   run.bossBanner=1.2;
   musicSilenceUntil=0;syncBattleTone();combatSound('siren');
   if(final){
@@ -1582,9 +1646,8 @@ const breakthroughCount=breakthroughRoutes.length,breakthroughRest=1.2;
 const shieldHealth=[4,6,8];
 const bombCapacity=3,bombDamage=12,bombBossRate=.10,bombDuration=.72,escortBlocks=3;
 const joinDuration=.85,crystalBreakDuration=.4;
-const rescueLimitY=70,mothReturnDelay=6;
-const mothCounts=[2,3,3,4,4];
-const mothOffsets=[[-34,1],[33,-13],[0,-34],[-33,-25]];
+const mothCounts=[3,4,4,5,6], mothRadius=48, mothReturnDelay=7, mothEntryWarning=.8;
+const mothWarning=.6, counterDuration=5, crystalRadius=20;
 function baseFormationSize(area){return area>=4?15:10;}
 function previousFormationSize(area){
   const previousSize=Math.round(baseFormationSize(area)*(run.mode===0?1.15:1.35));
@@ -2013,6 +2076,10 @@ function saveBest(){
 function bossAttack(dt,speed){
   const r=run,b=r.boss;
   if(!b||b.hp<=0)return;
+  if(b.shadowPhase){
+    midBossAttack(r,b,speed);
+    return;
+  }
   b.x=W/2+Math.sin(r.clock*(.96+Math.min(8,Math.max(0,r.area-2))*.045))*94;
   if(b.phase2At!==undefined){
     const elapsed=(r.clock-b.phase2At)/enemyFireInterval,cycle=Math.floor(elapsed/3.6),beat=elapsed%3.6;
@@ -2051,6 +2118,50 @@ function bossAttack(dt,speed){
   const aim=clamp((r.x-x)*vy/(r.y-b.y),-170,170);
   const pattern=final?bossFans[Math.floor(Math.random()*bossFans.length)]:bossVolley;
   fireVolley(x,b.y+26,aim,vy,pattern,final);
+}
+const midBossWarning=.6, midBossPatternDuration=2.4;
+function midBossAttack(r,b,speed){
+  const phase=b.shadowPhase;
+  const elapsed=r.clock-phase.started;
+  const pattern=Math.floor(elapsed/midBossPatternDuration);
+  const age=elapsed-pattern*midBossPatternDuration-midBossWarning;
+  if(phase.pattern!==pattern){
+    phase.pattern=pattern;
+    phase.shots=0;
+    phase.fromX=b.x;
+  }
+  phase.warning=age<0;
+  b.open=age>=.85;
+  if(phase.warning)return;
+  const x=b.x,y=b.y+26;
+  if(pattern%3===0){
+    const near=phase.fromX<W/2?38:W-38, far=W-near;
+    const travel=clamp(age/.36,0,3);
+    const path=[phase.fromX,near,far,near];
+    const leg=Math.min(2,Math.floor(travel));
+    const t=travel-leg;
+    b.x=path[leg]+(path[leg+1]-path[leg])*t*t*(3-2*t);
+    while(phase.shots<2&&age>=.36+phase.shots*.36){
+      const edge=path[++phase.shots];
+      fireAimedShots(edge,y,0,165*speed,[-96,-48,0,48,96]);
+    }
+  }else if(pattern%3===1){
+    if(phase.shots)return;
+    phase.shots=1;
+    const existing=r.enemies.filter(e=>e.phase==='shadowMinion'&&!e.dead);
+    for(const side of [-1,1]){
+      if(existing.some(e=>e.side===side))continue;
+      r.enemies.push({phase:'shadowMinion',side,x:W/2+side*75,y:154,
+        row:1,hp:1+Number(r.mode===2),started:r.clock});
+    }
+  }else{
+    while(phase.shots<3&&age>=phase.shots*.22){
+      phase.shots++;
+      const vy=185*speed;
+      const aim=(r.x-x)*vy/Math.max(20,r.y-y);
+      fireAimedShots(x,y,aim,vy,[0]);
+    }
+  }
 }
 function bossSpiral(b,elapsed,closedFor,speed){
   const duration=.42,count=run.mode===0?10:16;
@@ -2124,86 +2235,165 @@ function shotTouchesEnemy(shot,e){
 function startRescue(){
   const r=run;
   r.rescueScore=r.score;r.rescueBombs=r.bombs;
+  r.rescueHealth={hp:r.hp,power:r.power};
   r.drops=[];
   r.rescueCompanions=snapshotItemCompanions();
-  r.escort={x:W/2+56*r.layouts[r.area].side,y:174,progress:0,quarter:0,
-    linked:false,result:'',returns:[],nextReturn:0};
+  const maxHp=Math.round((12+2*(r.area-1))*enemyDurability/1.15);
+  const attackInterval=(32-2.5*(r.area-1))/10;
+  r.escort={x:W/2,y:157,hp:maxHp,maxHp,attackInterval,nextAttack:attackInterval,
+    attackIndex:0,result:'',returns:[]};
   for(let slot=0;slot<mothCounts[r.area-1];slot++)spawnRescueMoth(slot);
   syncBattleTone();
 }
+function mothOrbit(slot){
+  const e=run.escort,angle=run.clock*1.05+slot*Math.PI*2/mothCounts[run.area-1]+.45;
+  return {x:e.x+Math.cos(angle)*mothRadius,y:e.y+Math.sin(angle)*mothRadius};
+}
 function spawnRescueMoth(slot,returning=false){
-  const r=run,e=r.escort;
-  const [dx,dy]=mothOffsets[slot];
-  const side=(slot%2?1:-1)*r.layouts[r.area].side;
-  const x=returning?(side<0?-22:W+22):e.x+dx;
-  const y=e.y+dy+(returning?28:0);
-  r.enemies.push({x,y,slot,phase:'escort',hp:3*enemyDurability,
-    returning,entryFrom:returning?{x,y,time:r.clock}:null,
-    fires:r.clock+(2.45+slot*.85)*enemyFireInterval});
+  const r=run,side=(slot%2?1:-1)*r.layouts[r.area].side;
+  const position=returning?{x:side<0?-20:W+20,y:r.escort.y+slot*9-12}:mothOrbit(slot);
+  r.enemies.push({...position,slot,phase:'escort',hp:3*enemyDurability,
+    action:returning?{kind:'entry',at:r.clock,from:position,side}:null});
+}
+function startMothAttack(e){
+  const r=run;
+  const available=r.enemies.filter(m=>!m.dead&&!m.action);
+  if(!available.length)return;
+  const kind=['warn','flank','aim'][e.attackIndex++%3];
+  if(kind==='flank'&&available.length>=2){
+    available.sort((a,b)=>a.x-b.x);
+    for(const [index,m] of [available[0],available.at(-1)].entries()){
+      const side=index?1:-1;
+      m.action={kind,at:r.clock,from:{x:m.x,y:m.y},side,
+        x:clamp(r.x+side*103,25,W-25),y:H*.48+index*20,fired:false};
+    }
+  }else{
+    const m=available.reduce((a,b)=>a.y>b.y?a:b);
+    m.action={kind:kind==='flank'?'aim':kind,at:r.clock,from:{x:m.x,y:m.y},shots:0};
+  }
+}
+function mothVolley(m,speed,spread){
+  const aim=Math.atan2(run.x-m.x,run.y-m.y);
+  for(const offset of spread){
+    const angle=aim+offset;
+    addBullet({x:m.x,y:m.y+8,vx:Math.sin(angle)*speed,vy:Math.cos(angle)*speed});
+  }
 }
 function moveRescueMoths(speed){
   const r=run,e=r.escort;
   if(!e||e.result)return;
-  e.x=W/2+(56+25*Math.sin(r.clock*.95))*r.layouts[r.area].side;
-  if(e.returns[0]?.at<=r.clock&&e.nextReturn<=r.clock){
-    spawnRescueMoth(e.returns.shift().slot,true);
-    e.nextReturn=r.clock+.65;
+  e.x=W/2+54*Math.sin(r.clock*.72)*r.layouts[r.area].side;
+  while(e.returns[0]?.at<=r.clock)spawnRescueMoth(e.returns.shift().slot,true);
+  if(r.clock>=e.nextAttack){
+    startMothAttack(e);
+    e.nextAttack+=e.attackInterval;
   }
-  for(const moth of r.enemies){
-    const [dx,dy]=mothOffsets[moth.slot];
-    const x=e.x+dx+2*Math.sin(r.clock*3+moth.slot);
-    const y=e.y+dy+2*Math.sin(r.clock*2.5+moth.slot);
-    if(moth.entryFrom){
-      const from=moth.entryFrom,t=clamp((r.clock-from.time)/.72,0,1);
-      const ease=t*t*(3-2*t);
-      moth.x=from.x+(x-from.x)*ease;
-      moth.y=from.y+(y-from.y)*ease;
-      if(t<1)continue;
-      moth.entryFrom=null;
+  for(const m of r.enemies){
+    const orbit=mothOrbit(m.slot),a=m.action;
+    if(!a){Object.assign(m,orbit);continue;}
+    const age=r.clock-a.at;
+    const move=(x,y,t)=>{
+      const f=clamp(t,0,1);
+      m.x=a.from.x+(x-a.from.x)*f;m.y=a.from.y+(y-a.from.y)*f;
+    };
+    const next=(kind,details={})=>{
+      m.action={kind,at:r.clock,from:{x:m.x,y:m.y},...details};
+    };
+    if(a.kind==='warn'){
+      if(age>=mothWarning){
+        const slope=(r.x-m.x)/Math.max(1,r.y-m.y);
+        next('charge',{vx:slope*680,side:r.x<W/2?-1:1});
+      }
+    }else if(a.kind==='charge'){
+      m.x=a.from.x+a.vx*age;m.y=a.from.y+680*age;
+      if(m.y>=H+24)next('loop',{side:a.side});
+    }else if(a.kind==='loop'){
+      const x=a.side<0?17:W-17;
+      if(age<.28)move(x,H+24,age/.28);
+      else{
+        m.x=x;m.y=H+24+(orbit.y-(H+24))*clamp((age-.28)/1.05,0,1);
+        if(age>=1.33)next('return');
+      }
+    }else if(a.kind==='flank'){
+      move(a.x,a.y,age/.64);
+      const fireAt=a.side<0?.72:1.03;
+      if(!a.fired&&age>=fireAt){
+        a.fired=true;mothVolley(m,265*speed,[-.29,0,.29]);
+      }
+      if(age>=1.25)next('return');
+    }else if(a.kind==='aim'){
+      if(a.shots<2&&age>=.14+a.shots*.22){
+        a.shots++;mothVolley(m,290*speed,[0]);
+      }
+      if(age>=.54)next('return');
     }else{
-      moth.x=x;moth.y=y;
+      const t=(age-(a.kind==='entry'?mothEntryWarning:0))/.62;
+      move(orbit.x,orbit.y,t);
+      if(t>=1)m.action=null;
     }
-    if(r.clock<moth.fires)continue;
-    moth.fires=r.clock+enemyFireInterval*((r.area===1?2.3:1.85)-pressure[r.mode].interval);
-    const vy=(r.area===1?180:205)*speed;
-    const shotY=moth.y+8;
-    const aim=(r.x-moth.x)*vy/(r.y-shotY);
-    fireAimedShots(moth.x,shotY,aim,vy,straightVolley,false,'full');
   }
 }
-function rescueStep(dt){
+function resolveRescueShot(r,s){
+  const e=r.escort;
+  let target=null,first=Infinity;
+  for(const moth of r.enemies){
+    if(!shotTouchesEnemy(s,moth))continue;
+    const contact=enemyContactTime(s,moth,16);
+    if(contact<first){first=contact;target=moth;}
+  }
+  const crystalContact=enemyContactTime(s,e,crystalRadius,crystalRadius);
+  if(target&&first<=crystalContact)hitEnemy(r,s,target);
+  else if(crystalContact<Infinity){s.dead=true;hitRescueCrystal(r,s);}
+}
+function hitRescueCrystal(r,s){
+  const e=r.escort;
+  if(e.result)return;
+  e.hp=Math.max(0,e.hp-(s.damage||1));
+  e.flashUntil=r.clock+.09;
+  soundLayers(crystalTick);
+  if(e.hp>0)return;
+  e.result='counter';e.launched=r.clock;
+  e.wingSide=r.x<W/2?1:-1;
+  e.chain=r.enemies.filter(m=>!m.dead);
+  r.bullets=[];r.bombPending=false;
+  r.specialNotice=0;
+  const id=companionIndex(r.area);
+  e.special={id,next:0,volleys:0,bossDamage:new Map(),counter:true};
+  const softSound=specialSounds[id].map(([from,to,duration,gain,,delay])=>[from,to,duration,gain,'sine',delay]);
+  soundLayers(crystalCrash);soundLayers(softSound);soundLayers(counterBody);
+  impact(0,5);vibrate([24,35,20]);
+}
+function rescueStep(){
   const r=run,e=r.escort;
-  if(e.result){
-    if(r.clock>=e.launched+crystalBreakDuration+joinDuration){
-      recruit();
-      if(r.area===5)selectCrew();
-      else advanceArea();
-    }
-    return;
+  if(!e.result)return;
+  const age=r.clock-e.launched;
+  while(e.chain.length&&age>=.12+.13*(e.chainIndex??0)){
+    const moth=e.chain.shift();
+    hitEnemy(r,{damage:moth.hp},moth);
+    e.chainIndex=(e.chainIndex??0)+1;
   }
-  const linked=r.y>e.y&&Math.abs(r.x-e.x)<=40;
-  const attached=r.enemies.filter(moth=>!moth.entryFrom).length;
-  const gain=1/(5+.4*(r.area-1));
-  if(linked&&!e.linked)soundLayers(moonlineConnect,1,undefined,.045);
-  e.linked=linked;
-  e.progress=clamp(e.progress+dt*gain*(linked?(r.enemies.length?1:1.8):-1/3),0,1);
-  const quarter=Math.floor(e.progress*4);
-  if(quarter>e.quarter){
-    e.quarter=quarter;
-    soundLayers(moonlineChime);
+  if(age>=counterDuration&&e.result==='counter'){
+    e.result='join';
+    e.joinFrom=rescueWingPosition();
+    r.shots=[];
   }
-  if(linked)e.y=Math.min(214,e.y+dt*8);
-  else if(attached)e.y-=dt*(13+2*attached);
-  else if(r.area>=3)e.y-=dt*15*.4;
-  if(e.y<=rescueLimitY){
-    r.rescueMistakes.add(r.area);
-    resetBombEffects();resetFormationCombat();release();state='rescueRetry';
-    show('수정이 멀어졌어요',rescueInstruction,'구출 다시 도전');
-  }else if(e.progress===1){
-    r.enemies=[];r.bullets=[];r.shots=[];
-    r.bombPending=false;
-    e.linked=false;e.result='편대 합류 중';e.launched=r.clock;
+  if(age>=counterDuration+joinDuration){
+    recruit();
+    if(r.area===5)selectCrew();
+    else advanceArea();
   }
+}
+function rescueWingPosition(){
+  const e=run.escort;
+  const t=clamp((run.clock-e.launched)/crystalBreakDuration,0,1),ease=t*t*(3-2*t);
+  const x=clamp(run.x+e.wingSide*42,22,W-22);
+  return {x:e.x+(x-e.x)*ease,y:e.y+(run.y+3-e.y)*ease};
+}
+function retryRescue(){
+  run.rescueMistakes.add(run.area);
+  resetBombEffects();resetFormationCombat();release();state='rescueRetry';
+  hud();
+  show('구출을 다시 시도해요',rescueInstruction,'구출 다시 도전');
 }
 function visibleItemCount(){
   return Math.min(run.escorts.length,run.escort?1:2);
@@ -2369,21 +2559,27 @@ function updateFriendship(dt){
     r.special={id,time:specialDurations[id],next:0,volleys:0,bossDamage:new Map()};
     soundLayers(specialSounds[id]);
   }
-  const special=r.special;
-  if(!special)return;
+  const counter=r.escort?.result==='counter'?r.escort.special:null;
+  const special=counter||r.special;
+  if(!special||r.escort?.result==='join')return;
   special.next-=dt;
   if(special.next>0)return;
   const {id}=special;
-  if(id===0&&special.volleys<2){
+  const {x,y}=counter?rescueWingPosition():r;
+  const damage=counter?3:undefined;
+  if(id===0&&(counter||special.volleys<2)){
     if(r.shots.length+15>maxShots)r.shots.splice(0,r.shots.length+15-maxShots);
-    special.next=.24;special.volleys++;
-    launch(fanStyle,r.x,r.y-22,{special});
+    special.next=counter?.28:.24;special.volleys++;
+    launch(fanStyle,x,y-22,{special,damage});
   }else if(id===1&&r.shots.length<maxShots){
-    special.next=.15;
-    r.shots.push({x:r.x,y:r.y-22,style:companions[1],ray:true,special,damage:2});
+    special.next=counter?.09:.15;
+    r.shots.push({x,y:y-22,style:companions[1],ray:true,special,damage:counter?4:2});
+  }else if(id===3&&counter){
+    special.next=.07;
+    launch(companions[3],x,y-20,{special,damage,homing:true});
   }else if(id===4){
-    special.next=.14;
-    launch(crossStyle,r.x,r.y-20,{special});
+    special.next=counter?.085:.14;
+    launch(crossStyle,x,y-20,{special,damage});
   }
 }
 function bossShotDamage(shot,boss){
@@ -2445,10 +2641,10 @@ function normalWeaponTarget(r,e){
   if(e===r.boss||e===r.satellite||e.dead||e.hp<=0||e.y<=0)return false;
   if(e.phase==='breakthrough')return e.entered;
   if(e.phase==='extra')return e.kind==='descending'||e.kind==='cross';
-  return e.phase==='formation'||e.phase==='warning'||e.phase==='dive'||e.phase==='return'||e.phase==='intruder';
+  return e.phase==='formation'||e.phase==='warning'||e.phase==='dive'||e.phase==='return'||e.phase==='intruder'||e.phase==='shadowMinion';
 }
-function enemyContactTime(s,e){
-  const halfX=13+shotHalfWidth(s),halfY=13;
+function enemyContactTime(s,e,radiusX=13,halfY=13){
+  const halfX=radiusX+shotHalfWidth(s);
   const dx=s.x-s.prevX,dy=s.y-s.prevY;
   const left=e.x-halfX,right=e.x+halfX,top=e.y-halfY,bottom=e.y+halfY;
   if((!dx&&(s.prevX<left||s.prevX>right))||(!dy&&(s.prevY<top||s.prevY>bottom)))return Infinity;
@@ -2504,10 +2700,20 @@ function moveShard(r,s,dt){
 function hitEnemy(r,s,target){
   if(target.dead)return;
   s.dead=true;
+  if(target.phase==='shadowMinion'){
+    target.hp-=s.damage||1;
+    if(target.hp>0){
+      if(!s.bomb)playerHitFeedback(target,target.x,target.y,s.style?.color);
+    }else{
+      target.dead=true;
+      burst(target.x,target.y,1,0,'#c8abef','enemyKill');
+    }
+    return;
+  }
   if(target.phase==='escort'){
     target.hp-=s.damage||1;
     if(target.hp>0){if(!s.bomb)playerHitFeedback(target,target.x,target.y,s.style?.color);return;}
-    if(r.area>=3)r.escort.returns.push({slot:target.slot,at:r.clock+mothReturnDelay});
+    if(!r.escort.result)r.escort.returns.push({slot:target.slot,at:r.clock+mothReturnDelay});
   }
   if(target.phase==='extra'){
     if(target.shieldHp>0){
@@ -2555,7 +2761,7 @@ function hitEnemy(r,s,target){
     if(target.hp>0){if(!s.bomb)playerHitFeedback(target,target.x,target.y,s.style?.color);return;}
   }
   target.dead=true;
-  if(!target.returning)chargeFriendship();
+  if(target.phase!=='escort')chargeFriendship();
   const heavy=target.kind==='leader';
   const swell=!heavy;
   if(!s.bomb){
@@ -2573,7 +2779,7 @@ function hitEnemy(r,s,target){
     }
   }
   const diving=target.phase==='dive';
-  const points=target.returning?20:diving?180:100;
+  const points=target.phase==='escort'?20:diving?180:100;
   addScore(points);
   const color=diving?'#ffac99':enemyArt(target)===enemiesArt.gold?'#ffcf89':
     target.phase==='escort'?'#b5d8ff':'#c8abef';
@@ -2615,20 +2821,30 @@ function hitBoss(r,boss,damage,x,y){
     musicSilenceUntil=performance.now()+100;syncBattleTone();
     r.pickup={text:'포대 전개!',color:'#ffc58c',time:1.2};
   }
+  if(r.area===3&&!boss.shadowPhase&&boss.hp<=boss.maxHp/2){
+    boss.hp=Math.ceil(boss.maxHp/2);
+    boss.open=false;
+    boss.shadowPhase={started:r.clock,warning:true};
+  }
   if(boss.hp>0&&Math.ceil(previousHp/boss.maxHp*4)>Math.ceil(boss.hp/boss.maxHp*4)){
     impact(.035,7);
     combatSound('stagger');
     burst(boss.x,boss.y,2,0,'#dfc2ff','heavy');
   }
   if(boss.hp===0){
-    if(r.area===3)r.midBossCleared=true;
+    if(r.area===3){
+      r.midBossCleared=true;
+      r.enemies=r.enemies.filter(e=>e.phase!=='shadowMinion');
+    }
     if(r.area===5){
       cleared=true;
       try{localStorage.setItem(clearKey,'1');}catch{}
     }
     addScore(750);chargeFriendship();combatSound('boss');
     musicSilenceUntil=0;syncBattleTone();impact(.055,11,.22);
-    burst(boss.x,boss.y,2,750,'#e6c9ff');r.flash=.13;
+    if(r.area===3)burst(boss.x,boss.y,2,750,'#e6c9ff','heavy').scale=.7;
+    else burst(boss.x,boss.y,2,750,'#e6c9ff');
+    r.flash=.13;
     r.bullets=[];r.waveWait=.7;
     if(r.area===5){
       vibrate([25,55,75]);
@@ -2821,6 +3037,17 @@ function update(dt){
   const activeWing=breakthroughWing();
   for(const e of r.enemies){
     if(e.phase==='escort')continue;
+    if(e.phase==='shadowMinion'){
+      const age=r.clock-e.started;
+      e.x=W/2+e.side*(75+Math.sin(age*2)*28);
+      e.y=154+Math.min(age*92,90)+Math.sin(age*3)*9;
+      if(age>=.8&&!e.fired){
+        e.fired=true;
+        const vy=145*speed;
+        fireAimedShots(e.x,e.y+11,clamp((r.x-e.x)*vy/Math.max(20,r.y-e.y),-120,120),vy,[0]);
+      }
+      continue;
+    }
     if(e.phase==='intruder'){moveIntruder(e,dt);continue;}
     if(e.phase==='breakthrough'){moveBreakthrough(e);continue;}
     if(e.phase==='extra'){moveExtra(e,exposedByRow,shield);continue;}
@@ -2913,6 +3140,10 @@ function update(dt){
       }else if(!boss.open)combatSound('block');
       if(!s.ray)continue;
     }
+    if(r.escort){
+      if(!r.escort.result)resolveRescueShot(r,s);
+      continue;
+    }
     if(s.ray){
       for(const target of r.enemies){
         if(shotTouchesEnemy(s,target))hitEnemy(r,s,target);
@@ -2960,9 +3191,9 @@ function update(dt){
     }
   }
   hitItemCompanions();
-  if(!r.invincible){
+  if(!r.invincible&&!r.escort?.result){
     const bullet=r.bullets.find(b=>!b.dead&&hit(b.x,b.y,11));
-    if(bullet||r.enemies.some(e=>e.phase==='dive'&&hit(e.x,e.y,19))){
+    if(bullet||r.enemies.some(e=>(e.phase==='dive'||e.action?.kind==='charge')&&hit(e.x,e.y,19))){
       if(bullet)bullet.dead=true;
       combatSound(run.shield?'block':'hurt');
       if(r.escort)r.rescueMistakes.add(r.area);
@@ -2977,6 +3208,7 @@ function update(dt){
       r.invincible=1.35;
       burst(r.x,r.y,0,0);
       if(!r.hp){
+        if(r.escort){retryRescue();return;}
         resetBombEffects();resetFormationCombat();resetItemCompanions();saveBest();hud();release();state='over';show('비행 종료','점수 '+r.score+' · 최고 '+best,'다시 하기');return;
       }
     }
@@ -3009,7 +3241,7 @@ function update(dt){
   r.drops=r.drops.filter(d=>!d.dead&&d.y<H+18);
   r.sparks=r.sparks.filter(s=>(s.t-=dt)>0);
   if(r.escort){
-    rescueStep(dt);
+    rescueStep();
   }
   else if(!r.enemies.length&&!(r.boss?.hp>0)){
     if(r.breakthrough||r.boss||!r.drops.some(d=>d.y<r.y+22))r.waveWait-=dt;
@@ -3279,78 +3511,78 @@ function rescueShape(x,y,points,color){
   for(const [dx,dy] of points.slice(1))ctx.lineTo(x+dx,y+dy);
   ctx.closePath();ctx.fill();
 }
-const crystalOutline=[[0,-17],[14,-9],[16,8],[0,17],[-16,8],[-14,-9]];
-const crystalFacet=[[0,-15],[12,-8],[7,-5],[0,-10],[-7,-5],[-12,-8]];
-const crystalBase=[[14,8],[0,15],[-14,8],[0,11]];
-const rescueShard=[[-3,-5],[4,-1],[1,5],[-4,1]];
+const crystalOutline=[[0,-20],[17,-12],[20,8],[10,17],[0,20],[-10,17],[-20,8],[-17,-12]];
+const crystalFacet=[[0,-17],[14,-10],[6,-5],[0,-10],[-7,-5],[-14,-10]];
+const crystalBase=[[17,7],[8,15],[0,18],[-8,15],[-17,7],[0,11]];
+const crystalCracks=[
+  [[-8,-14],[-3,-15],[0,-6],[-2,0],[6,6],[3,9],[-7,1],[-4,-6]],
+  [[0,-5],[8,-6],[16,-12],[18,-8],[10,-1],[2,0]],
+  [[-6,-1],[-12,3],[-17,3],[-17,7],[-10,8],[-4,5],[0,18],[5,17],[2,8]]
+];
+const rescueShard=[[-5,-8],[7,-3],[3,7],[-6,3]];
 function paintCrystalShards(x,y,age){
   const t=age/crystalBreakDuration;
   const spread=reducedMotion.matches?.4:t;
-  ctx.save();ctx.globalAlpha=1-t;
-  for(let i=0;i<8;i++){
-    const angle=i*Math.PI/4+.2,radius=10+spread*31;
+  ctx.save();ctx.globalAlpha=t<.6?1:1-(t-.6)/.4;
+  ctx.shadowBlur=14;ctx.shadowColor='#ffe27a';
+  rescueShape(x,y,[[0,-53],[16,-20],[48,-16],[23,5],[31,39],[0,24],[-35,42],[-24,6],[-51,-13],[-16,-21]],'#fffbea');
+  for(let i=0;i<10;i++){
+    const angle=i*Math.PI/5+.2,radius=19+spread*(60+i%3*14);
     rescueShape(x+Math.cos(angle)*radius,y+Math.sin(angle)*radius,
       rescueShard,i%2?'#fff0a3':'#dabaff');
   }
   ctx.restore();
 }
-function paintMoonline(e){
-  const x=run.x,y=run.y-13,dy=y-e.y,dx=x-e.x;
-  const length=Math.hypot(dx,dy);
-  ctx.save();ctx.translate(e.x,e.y);ctx.rotate(-Math.atan2(dx,dy));
-  const glow=ctx.createLinearGradient(-12,0,12,0);
-  glow.addColorStop(0,'#ffd76c00');glow.addColorStop(.5,'#ffd76c59');glow.addColorStop(1,'#ffd76c00');
-  ctx.fillStyle=glow;ctx.fillRect(-12,0,24,length);
-  ctx.fillStyle='#ffecaed9';ctx.fillRect(-4,0,8,length);
-  for(let i=0;i<3;i++){
-    const t=(i/3+(reducedMotion.matches?.12:run.clock*.36))%1;
-    rescueShape(i%2?6:-6,t*length,[[0,-4],[2,0],[0,4],[-2,0]],'#fff8dc');
-  }
+function paintMothArrow(x,y,targetX,targetY){
+  ctx.save();
+  ctx.translate(x,y);ctx.rotate(Math.atan2(targetY-y,targetX-x));
+  rescueShape(0,0,[[12,-9],[34,-9],[34,-16],[55,0],[34,16],[34,9],[12,9]],'#2d1029');
+  rescueShape(0,0,[[16,-5],[38,-5],[38,-9],[50,0],[38,9],[38,5],[16,5]],'#ff6e74');
   ctx.restore();
 }
-function paintRescueGauge(x,y,progress){
-  ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);
-  ctx.fillStyle='#35203f';ctx.fill();
-  ctx.strokeStyle='#21112e';ctx.lineWidth=3;ctx.stroke();
-  if(progress===0)return;
-  ctx.beginPath();ctx.moveTo(x,y);
-  ctx.arc(x,y,10,-Math.PI/2,-Math.PI/2+Math.PI*2*progress);
-  ctx.closePath();ctx.fillStyle='#f9b83f';ctx.fill();
+function paintRescueMoth(m){
+  const a=m.action;
+  if(a?.kind==='entry'&&run.clock-a.at<mothEntryWarning){
+    const x=a.side<0?-9:W+9;
+    paintMothArrow(x,m.y,W/2,m.y);
+    return;
+  }
+  if(a?.kind==='warn'){
+    paintMothArrow(m.x,m.y,run.x,run.y);
+    ctx.save();
+    if(reducedMotion.matches||Math.floor((run.clock-a.at)*12)%2===0){
+      ctx.filter='brightness(0) saturate(100%) invert(52%) sepia(84%) saturate(2200%) hue-rotate(320deg)';
+    }
+    enemySprite(enemiesArt.moth,m,44,36);
+    ctx.restore();
+  }else enemySprite(enemiesArt.moth,m,44,36);
 }
 function paintEscort(e){
   const {x,y}=e;
-  if(e.result){
-    const age=run.clock-e.launched;
-    if(age<crystalBreakDuration){
-      paintCrystalShards(x,y,age);
-      drawCompanion(x,y,companion(),true);
-      return;
-    }
-    const t=clamp((age-crystalBreakDuration)/joinDuration,0,1);
+  if(e.result==='join'){
+    const t=clamp((run.clock-e.launched-counterDuration)/joinDuration,0,1);
     const ease=t*t*(3-2*t);
-    drawCompanion(x+(wingX()-x)*ease,y+(run.y+3-y)*ease);
+    const from=e.joinFrom;
+    drawCompanion(from.x+(wingX()-from.x)*ease,from.y+(run.y+3-from.y)*ease);
     return;
   }
-  {
-    const danger=clamp(1-(y-rescueLimitY)/110,0,1);
-    const band=ctx.createLinearGradient(0,rescueLimitY-22,0,rescueLimitY+10);
-    band.addColorStop(0,`rgba(255,92,150,${.10+.38*danger})`);
-    band.addColorStop(1,'rgba(255,92,150,0)');
-    ctx.fillStyle=band;ctx.fillRect(10,rescueLimitY-22,W-20,32);
+  if(e.result==='counter'){
+    const age=run.clock-e.launched;
+    const wing=rescueWingPosition();
+    drawCompanion(wing.x,wing.y);
+    if(age<crystalBreakDuration)paintCrystalShards(x,y,age);
+    return;
   }
-  if(e.linked)paintMoonline(e);
-  for(const moth of run.enemies){
-    if(moth.entryFrom)continue;
-    ctx.strokeStyle='#9e6cbe';ctx.lineWidth=4;
-    ctx.beginPath();ctx.moveTo(moth.x,moth.y);ctx.lineTo(x,y);ctx.stroke();
+  drawSprite(ctx,crewShips[companionIndex(run.area)],x,y-14,46,46);
+  rescueShape(x,y,crystalOutline,e.flashUntil>run.clock?'#fffdf4':'#a66cf4');
+  if(!(e.flashUntil>run.clock)){
+    rescueShape(x,y,crystalFacet,'#f1d2ff');
+    rescueShape(x,y,crystalBase,'#d9a8ff');
+    const cracks=Math.floor((1-e.hp/e.maxHp)*4);
+    for(const crack of crystalCracks.slice(0,cracks))rescueShape(x,y,crack,'#36174e');
   }
-  rescueShape(x,y,crystalOutline,'#8753bd');
-  rescueShape(x,y,crystalFacet,'#e7bbff');
-  rescueShape(x,y,crystalBase,'#b794ef');
-  drawCompanion(x,y,companion(),true);
-  paintRescueGauge(x+27,y+25,e.progress);
   if(run.clock<1.6){
-    ctx.fillStyle='#241531';ctx.fillRect(W/2-103,27,206,29);
+    ctx.fillStyle='#241531';ctx.fillRect(W/2-112,27,224,29);
     ctx.fillStyle='#ffdc78';ctx.font='bold 16px system-ui';ctx.textAlign='center';
     ctx.fillText(rescueInstruction,W/2,47);
   }
@@ -3508,7 +3740,7 @@ function paintFormationWarnings(){
   const b=r.boss;
   if(b?.hp>0){
     let port=b.portWarning;
-    if(r.area===3){
+    if(r.area===3&&!b.shadowPhase){
       const cycle=Math.floor(r.clock/4),phase=r.clock%4;
       if(phase>=4-combatWarning)port=r.layouts[3].side*(cycle%2?-1:1);
       else if(cycle>0&&b.counterCycle!==cycle&&!b.open)port=r.layouts[3].side*(cycle%2?1:-1);
@@ -3542,9 +3774,10 @@ function paintCombatNotices(){
     ctx.fillText(notice,W/2,294);
   }
   if(run.bossBanner>0){
+    const mid=run.area===3;
     ctx.beginPath();ctx.roundRect(8,23,W-16,47,12);
-    ctx.fillStyle='#4e2476';ctx.fill();
-    ctx.strokeStyle='#ffd67d';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=mid?'#321550':'#4e2476';ctx.fill();
+    ctx.strokeStyle=mid?'#ffbe52':'#ffd67d';ctx.lineWidth=2;ctx.stroke();
     ctx.fillStyle='#ffe6a6';
     ctx.beginPath();
     ctx.arc(42,46,8,-Math.PI/3,Math.PI/3,true);
@@ -3552,7 +3785,7 @@ function paintCombatNotices(){
     ctx.fill();
     pixelStar(55,41,2);pixelStar(W-44,46,4);pixelStar(W-32,40,2);
     ctx.font='bold 23px system-ui';
-    ctx.fillText('달그림자 출현!',W/2,55);
+    ctx.fillText(mid?run.boss.name:run.boss.name+' 출현!',W/2,55);
   }else if(run.breakthrough&&run.clock<1){
     ctx.fillStyle='#402752';ctx.fillRect(8,23,W-16,47);
     ctx.strokeStyle='#e9b5f4';ctx.lineWidth=2;ctx.strokeRect(9,24,W-18,45);
@@ -3801,7 +4034,7 @@ function paint(){
     paintEntry(e);
     if(e.y<=-20)continue;
     if(e.phase==='escort'){
-      if(!e.dead)enemySprite(enemiesArt.moth,e,36,30);
+      if(!e.dead)paintRescueMoth(e);
       continue;
     }
     if(e.shieldHp>0){
@@ -3829,7 +4062,8 @@ function paint(){
       ctx.moveTo(e.x,e.y+16);ctx.lineTo(run.x,run.y-30);ctx.stroke();ctx.setLineDash(solidLine);
     }
     if(e.commander){ctx.fillStyle='#ffc76b';pixelStar(e.x,e.y,23);}
-    enemySprite(enemyArt(e),e,31,31);
+    const size=e.phase==='shadowMinion'?23:31;
+    enemySprite(enemyArt(e),e,size,size);
     if(e.kind==='rear'&&e.open){ctx.strokeStyle='#9ef9e7';ctx.strokeRect(e.x-17,e.y-17,34,34);}
   }
   for(const e of run.hitGhosts){
@@ -3848,6 +4082,13 @@ function paint(){
   if(run.boss?.hp>0){
     const b=run.boss;
     const final=run.area===5;
+    if(b.shadowPhase?.warning){
+      const age=(run.clock-b.shadowPhase.started)%midBossPatternDuration;
+      const twitch=reducedMotion.matches?0:Math.sin(age*52)*3*(1-age/midBossWarning);
+      ctx.save();
+      ctx.translate(twitch,0);
+      ctx.filter='brightness('+(reducedMotion.matches?1.4:1.55+Math.sin(age*25)*.45)+')';
+    }
     enemySprite(final?enemiesArt.finalBoss:enemiesArt.midBoss,b,final?88:76,final?62:50);
     const coreY=b.y+(final?4:2);
     if(b.open){
@@ -3856,6 +4097,7 @@ function paint(){
       ctx.fillStyle='#52336f';ctx.fillRect(b.x-7,coreY-6,14,12);
       ctx.strokeStyle='#8770aa';ctx.strokeRect(b.x-8,coreY-7,16,14);
     }
+    if(b.shadowPhase?.warning)ctx.restore();
   }
   if(run.satellite?.hp>0&&run.boss?.hp>0){
     const s=run.satellite;
@@ -3898,6 +4140,9 @@ function paint(){
       ctx.arc(s.x,s.y,radius-5,0,Math.PI*2);
       ctx.fill('evenodd');
     }
+    if(s.scale){
+      ctx.save();ctx.translate(s.x,s.y);ctx.scale(s.scale,s.scale);ctx.translate(-s.x,-s.y);
+    }
     if((s.heavy||s.kill)&&!reducedMotion.matches){
       if(s.kill)softRing(s.x,s.y,10+elapsed*94,5,s.color,fade*.62);
       else softRing(s.x,s.y,15+elapsed*105,7,s.color,fade*.65);
@@ -3920,6 +4165,7 @@ function paint(){
         ctx.restore();
       }else ctx.fillRect(x,y,p.size,p.size);
     }
+    if(s.scale)ctx.restore();
     if(s.points){
       ctx.fillStyle='#fff3c5';ctx.font='bold 13px system-ui';ctx.textAlign='center';
       ctx.fillText('+'+s.points,s.x,s.y-17-(reducedMotion.matches?0:elapsed*55));
@@ -3978,10 +4224,21 @@ function paint(){
       ctx.beginPath();ctx.arc(x+(block-1)*8,y+20,2.5,0,Math.PI*2);ctx.fill();ctx.stroke();
     }
   }
-  if(run.special?.id===1){
-    ctx.fillStyle='#ffe375';ctx.fillRect(run.x-9,4,18,run.y-26);
-    ctx.fillStyle='#fff5d3';ctx.fillRect(run.x-3,4,6,run.y-26);
-  }else if(run.special?.id===2){
+  const counter=run.escort?.result==='counter'?run.escort.special:null;
+  const special=run.escort?.result==='join'?null:counter||run.special;
+  if(special?.id===1){
+    const {x,y}=counter?rescueWingPosition():run;
+    const w=counter?15:9,bottom=y-26;
+    ctx.fillStyle='#ffe375';ctx.fillRect(x-w,4,2*w,bottom);
+    ctx.fillStyle='#fff5d3';ctx.fillRect(x-w/3,4,2*w/3,bottom);
+  }else if(special?.id===2&&counter){
+    const {x,y}=rescueWingPosition();
+    const radius=63+5*Math.sin((run.clock-run.escort.launched)*9);
+    ctx.fillStyle='#75d5ff66';
+    ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#b7edff40';
+    ctx.beginPath();ctx.arc(x,y,radius-9,0,Math.PI*2);ctx.fill();
+  }else if(special?.id===2){
     ctx.strokeStyle='#8fd6ff';ctx.lineWidth=3;
     ctx.beginPath();ctx.arc(run.x,run.y,friendshipRadius,0,Math.PI*2);ctx.stroke();
   }
@@ -4000,9 +4257,14 @@ function paint(){
   ctx.restore();
   paintIntruderWarning();
   paintCombatNotices();
+  if(run.escort?.result==='counter'&&run.clock-run.escort.launched<1.35){
+    ctx.fillStyle='#2c153d';ctx.fillRect(W/2-104,228,208,49);
+    ctx.fillStyle='#fff0a1';ctx.font='900 31px system-ui';ctx.textAlign='center';
+    ctx.fillText('합동 반격!',W/2,263);
+  }
   if(!run.squadNotice&&!run.escort&&!run.enemies.length&&(run.boss?.hp<=0||run.breakthrough?.group===breakthroughCount)){
     ctx.fillStyle='#ffe6a6';ctx.font='bold 20px system-ui';ctx.textAlign='center';
-    ctx.fillText(run.boss?(run.boss.victoryTime<2.42?'':'최종 보스 격파!') : '돌파 성공!',W/2,294);
+    ctx.fillText(run.boss?(run.boss.victoryTime<2.42?'':run.boss.name+' 격파!') : '돌파 성공!',W/2,294);
   }
 }
 window.moonlightArcade.register('rabbit',{
@@ -4028,6 +4290,7 @@ get('action').onclick=()=>{
       run.drops=[];run.pickup=null;
       run.score=run.rescueScore;
       run.bombs=run.rescueBombs;
+      Object.assign(run,run.rescueHealth);
       Object.assign(run,snapshotItemCompanions(run.rescueCompanions));
     }
     wave();state='playing';get('overlay').hidden=true;hud();focusBoard();
