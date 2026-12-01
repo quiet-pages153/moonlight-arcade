@@ -48,9 +48,9 @@ const difficultyBests=bestKeys.map(key=>{
   try{return Math.max(0,Number(localStorage.getItem(key))||0);}catch{return 0;}
 });
 const pressure=[
-  {speed:0,interval:0,opening:0,extraEvery:4,bossHp:[17,33,10]},
-  {speed:.23,interval:.24,opening:.49,extraEvery:3,bossHp:[24,44,15]},
-  {speed:.38,interval:.36,opening:.72,extraEvery:1,bossHp:[31,54,20]} // 1.40: 휘어지는 탄 매번(2→1)
+  {speed:0,interval:0,opening:0,extraEvery:4,bossHp:[34,80,20]}, // 1.43: 보스 체력 약 2~2.4배
+  {speed:.23,interval:.24,opening:.49,extraEvery:3,bossHp:[44,96,28]},
+  {speed:.38,interval:.36,opening:.72,extraEvery:1,bossHp:[54,112,36]} // 1.40: 휘어지는 탄 매번(2→1)
 ];
 const albumKey='moonlight-arcade.rescue.v1';
 const unlocked=new Set();
@@ -2027,7 +2027,7 @@ function updateFriendship(dt){
     const i=Math.max(0,r.escorts.slice(0,count).indexOf(r.nextSpecial));
     const id=r.escorts[i];
     r.nextSpecial=r.escorts[(i+1)%r.escorts.length];
-    r.friendship=0;r.lastSpecial=id;r.specialNotice=1;r.specialFlash=.25;
+    r.friendship=0;r.lastSpecial=id;r.specialNotice=.7;r.specialFlash=.25;
     r.special={id,time:specialDurations[id],next:0,volleys:0,bossDamage:new Map()};
     soundLayers(specialSounds[id]);
   }
@@ -2712,7 +2712,7 @@ function update(dt){
       vibrate(r.shield?12:r.power>0?18:34);
       if(r.shield)r.shield=false;
       else{
-        r.hurtFlash=.25;
+        r.hurtFlash=.6; // 1.43: 맞은 티를 더 길게
         impact(0,9);
         if(r.power>0)r.power--;
         else r.hp--;
@@ -3278,10 +3278,10 @@ function paintCombatNotices(){
       ctx.fillStyle=bloom;ctx.fillRect(0,0,W,H);
     }
     if(run.hurtFlash>0){
-      ctx.globalAlpha=run.hurtFlash/.25*.78;
-      for(const [x,y,dx,dy,w,h] of [[0,0,42,0,42,H],[W,0,-42,0,42,H],[0,0,0,52,W,52],[0,H,0,-52,W,52]]){
+      ctx.globalAlpha=Math.min(1,run.hurtFlash/.6*1.1);
+      for(const [x,y,dx,dy,w,h] of [[0,0,64,0,64,H],[W,0,-64,0,64,H],[0,0,0,76,W,76],[0,H,0,-76,W,76]]){
         const edge=ctx.createLinearGradient(x,y,x+dx,y+dy);
-        edge.addColorStop(0,'#da527e');edge.addColorStop(.5,'#9e549776');edge.addColorStop(1,'#9e549700');
+        edge.addColorStop(0,'#ff2f5f');edge.addColorStop(.5,'#9e549776');edge.addColorStop(1,'#9e549700');
         ctx.fillStyle=edge;ctx.fillRect(Math.min(x,x+dx),Math.min(y,y+dy),w,h);
       }
     }
@@ -3316,10 +3316,10 @@ function paintCombatNotices(){
   }
   if(run.specialNotice>0){
     const id=run.lastSpecial;
-    ctx.fillStyle='#402752';ctx.fillRect(8,83,W-16,41);
-    ctx.fillStyle=companions[id].color;ctx.fillRect(8,83,W-16,3);
-    ctx.font='bold 25px system-ui';
-    ctx.fillText(companions[id].name+'의 '+specialNames[id]+'!',W/2,110);
+    ctx.fillStyle='#402752';ctx.fillRect(40,83,W-80,32); // 1.43: 띠를 작게
+    ctx.fillStyle=companions[id].color;ctx.fillRect(40,83,W-80,3);
+    ctx.font='bold 19px system-ui';
+    ctx.fillText(companions[id].name+'의 '+specialNames[id]+'!',W/2,105);
   }
 }
 function paintBackground(){
@@ -3752,8 +3752,10 @@ function paint(){
       ctx.fillStyle='#ffe39e';pixelStar(b.x,b.y,7);
       continue;
     }
-    ctx.fillStyle=b.spiral?'#a28cff':b.irregular?'#ef81d0':'#ff806f';ctx.fillRect(b.x-4,b.y-5,8,10);
-    ctx.fillStyle=b.irregular?'#fff0f4':'#ffe0b0';ctx.fillRect(b.x-2,b.y-3,4,5);
+    // 1.43: 적 탄을 1.5배·밝은 테두리로 (판정 크기는 그대로)
+    ctx.fillStyle=b.spiral?'rgba(162,140,255,.45)':b.irregular?'rgba(255,120,210,.45)':'rgba(255,90,120,.45)';ctx.fillRect(b.x-8,b.y-9,16,18);
+    ctx.fillStyle=b.spiral?'#b49cff':b.irregular?'#ff7fd6':'#ff5f7a';ctx.fillRect(b.x-6,b.y-7,12,14);
+    ctx.fillStyle='#fff6e8';ctx.fillRect(b.x-3,b.y-4,6,7);
     if(b.irregular){
       ctx.fillStyle='#ae538e';ctx.fillRect(b.x-b.vx*.033-1,b.y-9,3,4);
     }
@@ -3798,8 +3800,10 @@ function paint(){
   if(special?.id===1){
     const {x,y}=counter?rescueWingPosition():run;
     const w=counter?15:9,bottom=y-26;
+    ctx.save();ctx.globalAlpha=.55; // 1.43: 광선 기둥을 반쯤 비치게(적·탄이 보이게)
     ctx.fillStyle='#ffe375';ctx.fillRect(x-w,4,2*w,bottom);
-    ctx.fillStyle='#fff5d3';ctx.fillRect(x-w/3,4,2*w/3,bottom);
+    ctx.globalAlpha=.85;ctx.fillStyle='#fff5d3';ctx.fillRect(x-w/3,4,2*w/3,bottom);
+    ctx.restore();
   }else if(special?.id===2&&counter){
     const {x,y}=rescueWingPosition();
     const radius=63+5*Math.sin((run.clock-run.escort.launched)*9);
@@ -3826,10 +3830,10 @@ function paint(){
   ctx.restore();
   // 1.37: 사용자 요청으로 끼어들기 경고 화살표는 그리지 않음(등장 타이밍은 그대로)
   paintCombatNotices();
-  if(run.escort?.result==='counter'&&run.clock-run.escort.launched<1.35){
-    ctx.fillStyle='#2c153d';ctx.fillRect(W/2-104,228,208,49);
-    ctx.fillStyle='#fff0a1';ctx.font='900 31px system-ui';ctx.textAlign='center';
-    ctx.fillText('합동 반격!',W/2,263);
+  if(run.escort?.result==='counter'&&run.clock-run.escort.launched<.9){ // 1.43: 가운데 → 위쪽 띠, 작고 짧게
+    ctx.fillStyle='#2c153d';ctx.fillRect(W/2-78,84,156,34);
+    ctx.fillStyle='#fff0a1';ctx.font='900 21px system-ui';ctx.textAlign='center';
+    ctx.fillText('합동 반격!',W/2,108);
   }
   if(!run.squadNotice&&!run.escort&&!run.enemies.length&&(run.boss?.hp<=0||run.breakthrough?.group===breakthroughCount)){
     ctx.fillStyle='#ffe6a6';ctx.font='bold 20px system-ui';ctx.textAlign='center';
