@@ -4,14 +4,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.49",
+  "version": "1.50",
   "date": "2026-12-02",
   "notes": [
-    "보호막: 1개에 3초, 2개면 6초까지 모든 공격을 막아요. 캐릭터에 빛 방울과 방패 배지가 보여요.",
-    "보스전 중간에 동료 아이템과 방패 아이템이 하나씩 더 나와요.",
-    "최종 보스의 한 줄 포탄에 빠져나갈 틈이 생겼어요.",
-    "동료는 화면에 최대 2명까지 함께 싸워요.",
-    "무기 +1 구슬과 방패 구슬을 더 또렷하게 바꿨어요."
+    "적이 나타난 뒤 1.5초는 무적이에요(빛나는 테두리). 그동안 내 탄은 통과하고, 적은 쏘지 않아요.",
+    "구역마다 첫 편대가 새로운 모습으로 등장해요: 나선, 지네 행렬, 지퍼, 아래에서 기습.",
+    "적 탄은 한 가지 크기로 맞추고 색을 두 가지(주황·노랑)로 바꿨어요.",
+    "무기 +1 구슬을 원래 크기로 줄였어요."
   ]
 };
 </script>
@@ -858,7 +857,48 @@ function enemyFlashing(enemy){
   return !reducedMotion.matches&&(enemy.whiteFrames||enemy.hitFlashUntil>run.clock||
     enemy.weaponFlashUntil>run.clock);
 }
+let entryGuardTime=1.5; // 1.50: 적마다 화면에 나타난 뒤 1초 무적(탄 통과·사격 안 함)
+function entryGuarded(e){return !!e&&e.guard>0;}
+function updateEntryGuard(r,dt){
+  for(const e of r.enemies){
+    if(e.guard===undefined){
+      if(e.phase==='escort'||e.counterFoe)e.guard=0;
+      else if(e.y>2&&e.x>-2&&e.x<W+2){e.guard=entryGuardTime;e.seenAt=r.clock;e.seenWave=r.waveId;}
+    }else if(e.guard>0)e.guard=Math.max(0,e.guard-dt);
+  }
+}
+function entryPath(e,route,fromX,fromY,fx,fy,t){ // 1.50: 나선·지퍼·지네·아래 기습 등장 길 (끝점은 원래 자리)
+  const ease=k=>k<=0?0:k>=1?1:k*k*(3-2*k);
+  const bez=(ax,ay,bx,by,cx,cy,k)=>{e.x=(1-k)*(1-k)*ax+2*(1-k)*k*bx+k*k*cx;e.y=(1-k)*(1-k)*ay+2*(1-k)*k*by+k*k*cy;};
+  if(route==='spiral'){
+    const cx=W/2,cy=175,k=ease(t),a=(1-k)*Math.PI*2.5,vx=fx-cx,vy=fy-cy,s=.25+.75*k;
+    let px=cx+(vx*Math.cos(a)-vy*Math.sin(a))*s,py=cy+(vx*Math.sin(a)+vy*Math.cos(a))*s;
+    if(t<.25){const m=t/.25;px=fromX+(px-fromX)*m;py=fromY+(py-fromY)*m;}
+    e.x=px;e.y=py;return true;
+  }
+  if(route==='zipper'){bez(fromX,fromY,fromX<0?W-30:30,fy+60,fx,fy,ease(t));return true;}
+  if(route==='snake'){
+    if(t<.7){const s=t/.7;e.x=W/2+Math.sin(s*Math.PI*2)*120;e.y=-30+s*300;}
+    else{const m=ease((t-.7)/.3);e.x=W/2+(fx-W/2)*m;e.y=270+(fy-270)*m;}
+    return true;
+  }
+  if(route==='rise'){
+    if(t<.55){e.x=fromX;e.y=fromY+(140-fromY)*(t/.55);}
+    else bez(fromX,140,fromX,40,fx,fy,(t-.55)/.45);
+    return true;
+  }
+  return false;
+}
 function enemySprite(image,enemy,width,height){
+  if(!(enemy.guard>0))return enemySpriteBase(image,enemy,width,height);
+  const rad=Math.max(width,height)*.62,blink=Math.floor(performance.now()/70)%2;
+  ctx.save();ctx.shadowBlur=14;ctx.shadowColor='#fff6c0';ctx.fillStyle='rgba(255,246,192,.22)';
+  ctx.beginPath();ctx.arc(enemy.x,enemy.y,rad,0,Math.PI*2);ctx.fill();ctx.restore();
+  enemySpriteBase(image,enemy,width,height); // 적은 또렷하게, 테두리만 깜빡임
+  ctx.save();ctx.shadowBlur=blink?12:0;ctx.shadowColor='#fff';ctx.strokeStyle=blink?'#fff':'#ffe17c';ctx.lineWidth=blink?3.5:2.5;
+  ctx.beginPath();ctx.arc(enemy.x,enemy.y,rad,0,Math.PI*2);ctx.stroke();ctx.restore();
+}
+function enemySpriteBase(image,enemy,width,height){
   if(enemy.tough){width*=1.2;height*=1.2;}else if(enemy.fragile){width*=.86;height*=.86;}
   if(enemy.splitter){
     // 분열 몹 표시: 분홍 겹 고리(채운 면)
@@ -1386,7 +1426,15 @@ function shotSound(power,rapid){
 }
 if(location.pathname.includes('/review/')){
   window.__moonTestShot=(power,rapid)=>shotSound(power,rapid);
-  window.__moonTestShield=(on=true)=>{if(state==='playing')run.shield=on?shieldMax:0;}; // 1.49: 보호막 시험
+  window.__moonTestShield=(on=true,secs=shieldMax)=>{if(state==='playing')run.shield=on?secs:0;}; // 1.49: 보호막 시험
+  window.__moonTestPower=level=>{if(state==='playing')run.power=clamp((level|0)-1,0,maxPower);}; // 1.50: 무기 단계(1~10)
+  window.__moonTestGuard=secs=>{entryGuardTime=secs;}; // 1.50: 등장 무적 시간(0=끔)
+  window.__moonStatsStart=()=>{window.__moonStats=[];};
+  let autoTimer=0; // 1.50: 자동 조종(가장 아래 적을 따라감) — 입구 처치 비율 재기용
+  window.__moonTestAuto=on=>{clearInterval(autoTimer);if(!on)return;
+    autoTimer=setInterval(()=>{if(state!=='playing')return;
+      const t=run.enemies.filter(e=>!e.dead&&e.y>0&&e.x>0&&e.x<W).sort((a,b)=>b.y-a.y)[0];
+      if(t)run.x=clamp(run.x+clamp(t.x-run.x,-12,12),13,W-13);},30);};
   window.__moonTestBoss=(ratio,team)=>{const b=run.boss;if(!b)return null;if(team)run.team=team;if(ratio!==undefined)b.hp=Math.max(1,b.maxHp*ratio);return {hp:b.hp,maxHp:b.maxHp,drops:run.drops.map(d=>d.type),shield:run.shield,team:run.team.length};};
   window.__moonTestJump=(area,phase)=>{
     if(state!=='playing'||!Number.isInteger(area)||area<1||area>5)return;
@@ -1811,6 +1859,7 @@ function breakthroughWing(){
 }
 function breakthroughAttack(speed){
   const r=run,f=r.combat;
+  updateEntryGuard(r,dt);
   const activeWing=breakthroughWing();
   if(activeWing&&activeWing!==f.warnedWing){
     f.warnedWing=activeWing;
@@ -1818,7 +1867,7 @@ function breakthroughAttack(speed){
   }
   if(r.enemyTimer>0)return;
   if(activeWing&&r.clock<Math.max(f.wingWarningAt,r.warningRestart)+combatWarning)return;
-  const firing=r.enemies.filter(e=>!e.shieldHp&&e.phase!=='dive'&&e.x>=14&&e.x<=W-14&&e.y>32);
+  const firing=r.enemies.filter(e=>!entryGuarded(e)&&!e.shieldHp&&e.phase!=='dive'&&e.x>=14&&e.x<=W-14&&e.y>32);
   if(!firing.length)return;
   const shooters=activeWing?firing.filter(e=>e.wing===activeWing):firing;
   if(!shooters.length)return;
@@ -1926,7 +1975,7 @@ function moveExtra(e,exposedByRow,shield){
 function extraAttack(speed){
   const r=run;
   if(!r.extra||r.enemyTimer>0)return;
-  const firing=r.enemies.filter(e=>!e.shieldHp&&e.x>=14&&e.x<=W-14&&e.y>32);
+  const firing=r.enemies.filter(e=>!entryGuarded(e)&&!e.shieldHp&&e.x>=14&&e.x<=W-14&&e.y>32);
   if(!firing.length)return;
   const f=r.combat;
   if(f.shieldRush&&r.clock<Math.max(f.shieldRush,r.warningRestart)+combatWarning)return;
@@ -1969,7 +2018,7 @@ function wave(){
   musicSilenceUntil=0;
   resetBombEffects();
   resetFormationCombat();
-  run.clock=0;run.enemyTimer=.85*enemyFireInterval;run.diveTimer=1.5;run.waveWait=.45; // 1.44: 편대 사이 빈 시간 절반
+  run.waveId=(run.waveId||0)+1;run.clock=0;run.enemyTimer=.85*enemyFireInterval;run.diveTimer=1.5;run.waveWait=.45; // 1.44: 편대 사이 빈 시간 절반
   run.enemies=[];run.bullets=[];run.shots=[];run.hitGhosts=[];run.defeated=0;run.volleyCount=0;
   run.entryEnd=0;run.entryBonus=0;run.quickClear=false;
   run.intruderQueue=[];
@@ -2017,9 +2066,10 @@ function wave(){
   if(run.area===3&&run.stage===2){
     run.combat.meteor={index:0,at:1.95};
   }
-  normalFormation(size,run.area===1&&run.stage===1?'v':route);
+  normalFormation(size,run.stage===1?firstRoutes[run.area-1]:route); // 1.50: 구역 첫 편대는 새 등장 패턴
   scheduleIntruders();
 }
+const firstRoutes=['spiral','snake','zipper','rise','spiral']; // 1.50: 1~5구역 첫 편대 등장(나선·지네·지퍼·아래 기습·나선)
 function normalFormation(size,route,top=89){
   const mix=run.area>=3?run.layouts[run.area]:null;
   const command=run.area===4&&run.stage===2;
@@ -2034,11 +2084,16 @@ function normalFormation(size,route,top=89){
       const y=top+row*rowSpacing+(mix&&mix.variant?(column%2?9:-5):0);
       const side=run.area%2?-1:1;
       const order=route==='v'?Math.abs(lane):side<0?column:columns-1-column;
-      const delay=order*.09+row*.17,duration=1.55*entryDuration;
-      const fromX=route==='v'?W/2:side<0?-24:W+24;
-      const fromY=route==='v'?-24:y+(route==='sweep'?18:-42);
+      let delay=order*.09+row*.17,duration=1.55*entryDuration;
+      let fromX=route==='v'?W/2:side<0?-24:W+24;
+      let fromY=route==='v'?-24:y+(route==='sweep'?18:-42);
+      const slotIndex=row*5+column;
+      if(route==='spiral'){fromX=W/2;fromY=-24;delay=slotIndex*.07;duration=2.2*entryDuration;}
+      else if(route==='zipper'){fromX=slotIndex%2?W+24:-24;fromY=y-70;delay=slotIndex*.1;duration=1.9*entryDuration;}
+      else if(route==='snake'){fromX=W/2;fromY=-30;delay=slotIndex*.1;duration=3*entryDuration;}
+      else if(route==='rise'){fromX=slotIndex%2?W-22:22;fromY=H+30;delay=Math.floor(slotIndex/2)*.12;duration=2.4*entryDuration;}
       const entry={route,fromX,fromY,delay,duration};
-      run.entryEnd=Math.max(run.entryEnd,delay+duration);
+      run.entryEnd=Math.max(run.entryEnd,delay+duration+3); // 1.50: 등장 무적 때문에 '빠른 격추'는 자리 잡은 뒤 3초 안
       const index=row*5+column;
       const commander=command&&index===leader;
       const donor=command&&index===9; // Transfer 1 HP from the formation's 2 HP enemy.
@@ -2323,7 +2378,7 @@ function shotHalfWidth(shot){
     Math.min(3,(shot.style?.width||0)/2);
 }
 function shotTouchesEnemy(shot,e){
-  if(e.dead||e.y<=0||(e.phase==='breakthrough'&&!e.entered))return false;
+  if(e.dead||e.y<=0||(e.phase==='breakthrough'&&!e.entered)||entryGuarded(e))return false; // 1.50: 등장 1초는 탄 통과
   const halfX=(e.phase==='escort'?16:13)+shotHalfWidth(shot);
   const halfY=13;
   const travel=shot.prevY-shot.y;
@@ -2828,7 +2883,7 @@ function impact(hold,strength,flash=0){
   }
 }
 function canHomeOn(r,s,target){
-  if(!target||target.dead||target.hp<=0||target.y>=s.y)return false;
+  if(!target||target.dead||target.hp<=0||target.y>=s.y||entryGuarded(target))return false;
   if(target===r.boss)return target.open;
   if(target===r.satellite)return r.boss?.hp>0;
   if(target.y<=0||(target.phase==='breakthrough'&&!target.entered))return false;
@@ -2905,7 +2960,7 @@ function moveShard(r,s,dt){
   else if(s.remaining<=0)s.dead=true;
 }
 function hitEnemy(r,s,target){
-  if(target.dead)return;
+  if(target.dead||(entryGuarded(target)&&!s.bomb))return; // 1.50: 등장 1초 무적(폭탄만 맞음)
   s.dead=true;
   if(target.phase==='shadowMinion'){
     target.hp-=s.damage||1;
@@ -3156,7 +3211,7 @@ function releaseMeteor(speed){
 function formationAttack(speed){
   const r=run,f=r.combat;
   if(r.enemyTimer>0)return;
-  const firing=r.enemies.filter(e=>(e.phase==='formation'||(r.boss?.hp>0&&e.phase==='breakthrough'))&&
+  const firing=r.enemies.filter(e=>!entryGuarded(e)&&(e.phase==='formation'||(r.boss?.hp>0&&e.phase==='breakthrough'))&&
     e.x>=14&&e.x<=W-14&&e.y>32&&e.y<H);
   if(!firing.length)return;
   const pair=r.area===2&&r.stage===2&&!f.crossfireDone;
@@ -3259,6 +3314,7 @@ function update(dt){
       if(!exposed||shield.side*(e.slot-exposed.slot)>0)exposedByRow[e.row]=e;
     }
   }
+  updateEntryGuard(r,dt);
   const activeWing=breakthroughWing();
   for(const e of r.enemies){
     if(e.phase==='escort')continue;
@@ -3281,6 +3337,7 @@ function update(dt){
     if(e.entry){
       const {route,fromX,fromY,delay,duration}=e.entry;
       const t=clamp((e.time-delay)/duration,0,1);
+      if(t<1&&entryPath(e,route,fromX,fromY,fx,fy,t))continue; // 1.50: 새 등장 패턴
       if(t<1){
         e.x=fromX+(fx-fromX)*t;
         e.y=fromY+(fy-fromY)*t;
@@ -3315,7 +3372,7 @@ function update(dt){
   wingSupport(dt);
   if(!r.breakthrough)formationAttack(speed);
   releaseMeteor(speed);
-  const formation=r.enemies.filter(e=>e.phase==='formation'&&e.y>0&&!e.entry);
+  const formation=r.enemies.filter(e=>e.phase==='formation'&&e.y>0&&!e.entry&&!entryGuarded(e));
   // 1.40 돌격대: 쉬움은 그대로(2구역부터 1마리), 보통은 1구역부터 조금 더 자주 1마리, 어려움은 자주 2~3마리가 한꺼번에
   const diveFromArea=1; // 1.44: 쉬움도 1구역부터 돌진
   if(r.diveTimer<=0&&r.area>=diveFromArea&&formation.length&&!r.enemies.some(e=>e.phase==='warning'||e.phase==='dive')){
@@ -3400,6 +3457,7 @@ function update(dt){
   }
   r.shots=r.shots.filter(s=>!s.dead&&s.y>-20&&s.x>-20&&s.x<W+20);
   const hadEnemies=r.enemies.some(e=>e.phase!=='intruder');
+  if(window.__moonStats)for(const e of r.enemies)if(e.dead&&e.hp<=0&&e.seenAt!==undefined&&e.seenWave===r.waveId)window.__moonStats.push(r.clock-e.seenAt);
   r.enemies=r.enemies.filter(e=>!e.dead);
   const formationCleared=hadEnemies&&!r.enemies.some(e=>e.phase!=='intruder');
   if(formationCleared){
@@ -3871,16 +3929,16 @@ function paintItem(d){
     const shield=d.type==='shield'||run.power>=maxPower;
     // 1.49: 잘 안 보인다는 의견 → 밝게 채운 큰 구슬 + 진한 큰 글씨 + 뛰는 빛 고리
     const orb=shield?'#8fd6ff':color,beat=.5+.5*Math.sin((run.clock||0)*7);
-    ctx.shadowBlur=12+beat*8;ctx.shadowColor=orb;
-    ctx.fillStyle=orb;ctx.globalAlpha=.32+beat*.22;ctx.beginPath();ctx.arc(0,0,18+beat*2.5,0,Math.PI*2);ctx.fill();
-    ctx.globalAlpha=1;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,15,0,Math.PI*2);ctx.fill();
-    ctx.shadowBlur=0;ctx.fillStyle=orb;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(-4.5,-6,4.5,2.5,-.5,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=9+beat*6;ctx.shadowColor=orb;
+    ctx.fillStyle=orb;ctx.globalAlpha=.32+beat*.22;ctx.beginPath();ctx.arc(0,0,14+beat*2,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=1;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle=orb;ctx.beginPath();ctx.arc(0,0,10.5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(-3.5,-5,3.5,2,-.5,0,Math.PI*2);ctx.fill();
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#2a1238';
-    if(shield){
-      shieldMark(ctx);
+    if(shield){ // 1.50: 구슬을 줄여서 방패도 같이 줄임
+      ctx.save();ctx.scale(.78,.78);shieldMark(ctx);ctx.restore();
     }else{
-      ctx.font='900 19px system-ui';ctx.fillText('+1',-.4,1.2);ctx.fillText('+1',.4,1.2);
+      ctx.font='900 15px system-ui';ctx.fillText('+1',-.3,1);ctx.fillText('+1',.3,1);
     }
     ctx.textBaseline='alphabetic';
   }else if(d.type==='bolt'){
@@ -4506,16 +4564,11 @@ function paint(){
       ctx.fillStyle='#ffe39e';pixelStar(b.x,b.y,7);
       continue;
     }
-    // 1.44: 원래 작은 탄 7 : 큰 탄 3 섞기 (판정 크기는 그대로)
-    if(b.big===undefined)b.big=Math.random()<.3;
-    if(!b.big){
-      ctx.fillStyle=b.spiral?'#a28cff':b.irregular?'#ef81d0':'#ff806f';ctx.fillRect(b.x-4,b.y-5,8,10);
-      ctx.fillStyle=b.irregular?'#fff0f4':'#ffe0b0';ctx.fillRect(b.x-2,b.y-3,4,5);
-    }else{
-    ctx.fillStyle=b.spiral?'rgba(162,140,255,.45)':b.irregular?'rgba(255,120,210,.45)':'rgba(255,90,120,.45)';ctx.fillRect(b.x-8,b.y-9,16,18);
-    ctx.fillStyle=b.spiral?'#b49cff':b.irregular?'#ff7fd6':'#ff5f7a';ctx.fillRect(b.x-6,b.y-7,12,14);
-    ctx.fillStyle='#fff6e8';ctx.fillRect(b.x-3,b.y-4,6,7);
-    }
+    // 1.50: 큰 탄 없앰(사용자) → 한 가지 크기, 색 두 가지(주황 6 : 노랑 4). 판정 크기는 그대로
+    if(b.tint===undefined)b.tint=Math.random()<.4;
+    const body=b.spiral?'#a28cff':b.irregular?'#ef81d0':b.tint?'#ffd84d':'#ff806f';
+    ctx.fillStyle=body;ctx.fillRect(b.x-5,b.y-6,10,12);
+    ctx.fillStyle=b.irregular?'#fff0f4':b.tint?'#fffbe0':'#ffe0b0';ctx.fillRect(b.x-2.5,b.y-3.5,5,6);
     if(b.irregular){
       ctx.fillStyle='#ae538e';ctx.fillRect(b.x-b.vx*.033-1,b.y-9,3,4);
     }

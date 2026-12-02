@@ -236,3 +236,12 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 보스전 선물 bossGifts(): 체력 2/3에 동료 아이템(동료 있을 때만), 1/3에 방패 아이템(새 drop 'shield'). 기존 아이템과 별도. ※ 실제 보스전에서는 아직 확인 못 함(시험 중 보스 등장 전 끝남) → 폰 확인 필요.
 - 시험 도구(review 경로 전용): __moonTestShield(on), __moonTestBoss(ratio,team). 비교 그림 review/plus1-compare.*, shield-compare.*.
 - 확정 추가: 보호막 B안·3초씩 최대 6초, 보스전 중간 동료·방패 선물. 다음 버전은 1.50.
+
+## 2026-12-02 버전 1.50 (지휘자 직접 · 사용자 "거기까지 해서 올려")
+- 등장 무적: 적마다 화면에 나타난 뒤 entryGuardTime=1.5초(e.guard). 탄 통과(shotTouchesEnemy·hitEnemy·canHomeOn), 사격·돌진 안 함, 폭탄은 맞음. 표시: 옅은 빛+흰/금 테두리 깜빡(적 자체는 또렷). '빠른 격추' 기준은 자리 잡은 뒤 3초 안.
+- 구역 첫 편대 새 등장(firstRoutes): 1 나선(spiral), 2 지네(snake), 3 지퍼(zipper), 4 아래 기습(rise), 5 나선. entryPath()가 길을 그림, 끝점은 원래 자리, 수량은 formationSize 그대로.
+- 적 탄: 큰 탄(b.big) 없앰 → 10x12 한 가지, 색 주황 6 : 노랑(b.tint) 4. 판정 그대로.
+- +1 구슬 줄임(흰 테두리 r12, 글씨 15px), 방패 구슬도 0.78배.
+- 측정(쉬움·무기 9·자동 조종 40초): 무적 없음 1초 안 처치 13% → 무적 1초 0%, 처치 수·속도 거의 같음. 시험 도구(review 전용): __moonTestPower(1~10), __moonTestGuard(초), __moonTestAuto(on), __moonStatsStart()/window.__moonStats.
+- 사용자 판단(다음 할 일): 화면이 복잡하고 효율이 적다 → 무기 세기(2~9단계 1초 피해 8~10으로 거의 같음)와 적 체력(전 구역 1~2) 균형을 다시 잡기. 패턴 시안: review/pattern-drafts-2.html (D 파도 커튼은 탈락). 사용자가 1.50 영상을 찍어 보여 줄 예정.
+- 다음 버전은 1.51.
