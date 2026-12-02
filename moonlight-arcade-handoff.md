@@ -245,3 +245,9 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 측정(쉬움·무기 9·자동 조종 40초): 무적 없음 1초 안 처치 13% → 무적 1초 0%, 처치 수·속도 거의 같음. 시험 도구(review 전용): __moonTestPower(1~10), __moonTestGuard(초), __moonTestAuto(on), __moonStatsStart()/window.__moonStats.
 - 사용자 판단(다음 할 일): 화면이 복잡하고 효율이 적다 → 무기 세기(2~9단계 1초 피해 8~10으로 거의 같음)와 적 체력(전 구역 1~2) 균형을 다시 잡기. 패턴 시안: review/pattern-drafts-2.html (D 파도 커튼은 탈락). 사용자가 1.50 영상을 찍어 보여 줄 예정.
 - 다음 버전은 1.51.
+
+## 1.51 (2026-12-03) 최종 보스 멈춤 수정
+- 원인: 1.50에서 `updateEntryGuard(r,dt)` 줄이 문자열 바꾸기로 `breakthroughAttack(speed)` 안에도 복제됨 → dt 없음 ReferenceError → 보스 직전 돌파 편대에서 매 프레임 오류, 화면 정지. 그 줄 삭제(호출은 update(dt) 한 곳뿐).
+- 함께: 최종 선택(finalSelect)에서 동료가 1명뿐일 때 setWings에 undefined가 들어가 hud에서 오류 → 남은 동료 없으면 [선택]만, setWings는 없는 id·호위 중인 id를 걸러냄.
+- 확인: 점검 페이지에서 5구역 처음~보스 등장·선물(동료·방패)·보스 처치까지 오류 0.
+- 교훈: PowerShell `.Replace`는 모든 일치를 바꿈 → 한 곳만 바꿀 때는 앞뒤 문맥까지 넣어 유일하게.

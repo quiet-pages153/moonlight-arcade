@@ -763,6 +763,7 @@ if(location.pathname.includes('/review/')){
   window.__moonTestPower=level=>{if(state==='playing')run.power=clamp((level|0)-1,0,maxPower);}; // 1.50: 무기 단계(1~10)
   window.__moonTestGuard=secs=>{entryGuardTime=secs;}; // 1.50: 등장 무적 시간(0=끔)
   window.__moonStatsStart=()=>{window.__moonStats=[];};
+  window.__moonTestTeam=ids=>{if(run)run.team=[...ids];}; // 1.51: 구출한 동료 정하기
   let autoTimer=0; // 1.50: 자동 조종(가장 아래 적을 따라감) — 입구 처치 비율 재기용
   window.__moonTestAuto=on=>{clearInterval(autoTimer);if(!on)return;
     autoTimer=setInterval(()=>{if(state!=='playing')return;
@@ -1005,7 +1006,7 @@ const recruitChime=[[660,440,.32,.10,'sine'],[880,660,.27,.075,'sine',.06]];
 function setWings(ids){
   const r=run;
   r.escortOrder=r.escortOrder.filter(id=>r.escorts.includes(id));
-  ids=ids.filter(id=>!r.escorts.includes(id));
+  ids=ids.filter(id=>companions[id]&&!r.escorts.includes(id)); // 1.51: 없는 동료 번호는 버림
   const replacements=[];
   for(const id of ids){
     // 1.44b: 6초 지원 동료는 기존 동행 동료를 밀어내지 않음(전에는 영구 동료가 사라졌음)
@@ -1192,7 +1193,6 @@ function breakthroughWing(){
 }
 function breakthroughAttack(speed){
   const r=run,f=r.combat;
-  updateEntryGuard(r,dt);
   const activeWing=breakthroughWing();
   if(activeWing&&activeWing!==f.warnedWing){
     f.warnedWing=activeWing;
@@ -4006,7 +4006,7 @@ get('action').onclick=()=>{
   else if(['finalSelect','rescueRetry'].includes(state)){
     if(state==='finalSelect'){
       const others=run.team.filter(id=>id!==run.selected);
-      setWings([run.selected,others[Math.floor(Math.random()*others.length)]]);
+      setWings(others.length?[run.selected,others[Math.floor(Math.random()*others.length)]]:[run.selected]); // 1.51: 다른 동료가 없으면 빈 칸이 들어가 화면이 멈추던 오류
       run.stage=rescueStage+1;
     }else{
       resetCombatEffects();
