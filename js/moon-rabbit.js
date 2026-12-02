@@ -23,6 +23,10 @@ const shotPitches = [0,1,-1,.5].map(semitones=>2**(semitones/12)); // 사용자:
 const mobHpBoost=1.2, mobCountBoost=1.15;
 const enemyFireInterval=.77, enemyBulletSpeed=1.13*1.05, enemyDurability=1.15, bossDurability=1.30, entryDuration=.70;
 const doubleDamagePowers = [2,4,6,8];
+// 1.52 밸런스: 무기 단계마다 세기가 확실히 오르게(한 발 피해), 적·보스 체력은 구역마다 오름
+const weaponDamage=[1,.75,2,1.1,2.6,1.4,3.2,1.7,4,3.6];
+const areaHpScale=[1.2,1.8,2.4,3,3.6], areaBossScale=[.9,1,1.1,1.2,1.3];
+function areaHp(){return areaHpScale[(run?.area||1)-1]??1;}
 const dropMilestones = [2,5,8];
 const combatWarning=.8, meteorWarning=.9, meteorSpacing=1.1;
 const straightVolley = [0], satelliteVolley = [-40,40];
@@ -60,7 +64,7 @@ try {
   if(Array.isArray(saved))for(const id of saved)if(Number.isInteger(id)&&id>=0&&id<6)unlocked.add(id);
 } catch {}
 const itemColors={shield:'#8fd6ff',star:'#ffe17c',bolt:'#b8a2ff',comet:'#8efbe9',preview:'#fff2b4',bomb:'#ffcd74'};
-const itemLabels={star:'무기 강화',bolt:'연사 6초',comet:'유도탄 6초',preview:'최대 무기 5초'};
+const itemLabels={star:'무기 강화',bolt:'연사 6초',comet:'유도탄 6초',preview:'최대 무기 8초'};
 let best = 0;
 try { best = Math.max(0, Number(localStorage.getItem(storageKey)) || 0); } catch {}
 const maxShots=96,maxBullets=192,maxBursts=24,maxParticles=220;
@@ -89,6 +93,9 @@ const companions=[
   {name:'루나',color:'#ffd3a6',length:34,width:9,lanes:[[-9,20],[9,-20]],cadence:.52}
 ];
 const maxPower=weapons.length-1;
+// 1.52 (사용자 선택): 구역별 최대 무기 단계 1구역 Lv4·2구역 Lv6·3구역 Lv8·4구역부터 Lv10. 상한에서 별은 보호막
+const areaPowerCap=[3,5,7,9,9];
+function powerCap(r=run){return Math.min(maxPower,areaPowerCap[(r.area||1)-1]??maxPower);}
 const friendshipGoal=28, friendshipRadius=43;
 const specialNames=['부채꼴 폭죽','관통 광선','별빛 방어막','두 배 연사','X자 교차 탄막'];
 const specialDurations=[.4,1.2,3,4,2];
@@ -105,7 +112,9 @@ function companionIndex(area){return area-1;}
 function companion(){return companions[companionIndex(run.area)];}
 function launch(style,x,y,options={}){
   if(run.shots.length+style.lanes.length>maxShots)return;
-  for(const [offset,vx] of style.lanes)run.shots.push({x:x+offset,y,vx,style,age:0,...options});
+  // 1.52: 동료·특수 탄은 적 체력이 오른 만큼 같이 세짐 (내 무기는 weaponDamage 표)
+  const opts=options.player?options:{...options,damage:(options.damage||1)*areaHp()};
+  for(const [offset,vx] of style.lanes)run.shots.push({x:x+offset,y,vx,style,age:0,...opts});
 }
 const stars = Array.from({length: 49}, (_, i) => [(i*83+19)%W,(i*193+31)%H,i%4===0?2:1]);
 let state = 'home', run, last = 0, drag = null, dragTarget = null;
@@ -196,7 +205,8 @@ function updateEntryGuard(r,dt){
   for(const e of r.enemies){
     if(e.guard===undefined){
       if(e.phase==='escort'||e.counterFoe)e.guard=0;
-      else if(e.y>2&&e.x>-2&&e.x<W+2){e.guard=entryGuardTime;e.seenAt=r.clock;e.seenWave=r.waveId;}
+      else if(e.y>2&&e.x>-2&&e.x<W+2){e.guard=entryGuardTime;e.seenAt=r.clock;e.seenWave=r.waveId;
+        e.showGuard=!!(e.big||e.tough||e.commander);} // 1.52 (사용자 지시): 고리는 큰별·큰 몹·지휘별에만
     }else if(e.guard>0)e.guard=Math.max(0,e.guard-dt);
   }
 }
@@ -204,7 +214,7 @@ function entryPath(e,route,fromX,fromY,fx,fy,t){ // 1.50: 나선·지퍼·지네
   const ease=k=>k<=0?0:k>=1?1:k*k*(3-2*k);
   const bez=(ax,ay,bx,by,cx,cy,k)=>{e.x=(1-k)*(1-k)*ax+2*(1-k)*k*bx+k*k*cx;e.y=(1-k)*(1-k)*ay+2*(1-k)*k*by+k*k*cy;};
   if(route==='spiral'){
-    const cx=W/2,cy=175,k=ease(t),a=(1-k)*Math.PI*2.5,vx=fx-cx,vy=fy-cy,s=.25+.75*k;
+    const cx=W/2,cy=175,k=ease(t),a=(1-k)*Math.PI*2,vx=fx-cx,vy=fy-cy,s=.5+.5*k; // 1.52: 덜 뭉치게
     let px=cx+(vx*Math.cos(a)-vy*Math.sin(a))*s,py=cy+(vx*Math.sin(a)+vy*Math.cos(a))*s;
     if(t<.25){const m=t/.25;px=fromX+(px-fromX)*m;py=fromY+(py-fromY)*m;}
     e.x=px;e.y=py;return true;
@@ -223,10 +233,9 @@ function entryPath(e,route,fromX,fromY,fx,fy,t){ // 1.50: 나선·지퍼·지네
   return false;
 }
 function enemySprite(image,enemy,width,height){
-  if(!(enemy.guard>0))return enemySpriteBase(image,enemy,width,height);
-  const rad=Math.max(width,height)*.62,blink=Math.floor(performance.now()/70)%2;
-  ctx.save();ctx.shadowBlur=14;ctx.shadowColor='#fff6c0';ctx.fillStyle='rgba(255,246,192,.22)';
-  ctx.beginPath();ctx.arc(enemy.x,enemy.y,rad,0,Math.PI*2);ctx.fill();ctx.restore();
+  // 1.52: 등장 무적 고리는 일부 몹(큰별·큰 몹·지휘별)에만, 빛 덩어리 없이 고리만
+  if(!(enemy.guard>0&&enemy.showGuard))return enemySpriteBase(image,enemy,width,height);
+  const rad=Math.max(width,height)*.62*(enemy.tough?1.2:1),blink=Math.floor(performance.now()/70)%2;
   enemySpriteBase(image,enemy,width,height); // 적은 또렷하게, 테두리만 깜빡임
   ctx.save();ctx.shadowBlur=blink?12:0;ctx.shadowColor='#fff';ctx.strokeStyle=blink?'#fff':'#ffe17c';ctx.lineWidth=blink?3.5:2.5;
   ctx.beginPath();ctx.arc(enemy.x,enemy.y,rad,0,Math.PI*2);ctx.stroke();ctx.restore();
@@ -323,6 +332,7 @@ function hud(){
   if(run.bolt>0)effects.push('연사 '+Math.ceil(run.bolt)+'초');
   if(run.comet>0)effects.push('유도 '+Math.ceil(run.comet)+'초');
   if(run.preview>0)effects.push('Lv.10 체험 '+Math.ceil(run.preview)+'초');
+  else if(run.power>=powerCap())effects.unshift('MAX');
   // 1.46: 지금 무기 단계를 아이템과 같은 Lv 구슬로, 오르면 한 번 반짝
   const weaponText=[weapons[run.power].name,...effects].join(' · ');
   const weaponHtml='무기<span class="lvNum'+(run.power>(run.shownPower??run.power)?' up':'')+'">'+(run.power+1)+'</span> · '+weaponText; // 1.47: 구슬 → 큰 숫자
@@ -1070,7 +1080,7 @@ function makeBoss(){
   const final=run.area===5;
   const profile=pressure[run.mode];
   const baseHp=Math.round(Math.round(profile.bossHp[final?1:0]*(final?1.6:1.3))*bossDurability);
-  const hp=final?baseHp:Math.round(baseHp*1.8);
+  const hp=Math.round((final?baseHp:baseHp*1.8)*(areaBossScale[run.area-1]??1)); // 1.52: 구역별 보스 체력
   const name=final?'최종 보스':'중간 보스 · 달그림자';
   run.boss={x:W/2,y:final?126:118,hp,maxHp:hp,open:false,name};
   run.bossBanner=1.2;
@@ -1095,7 +1105,7 @@ function previousFormationSize(area){
   const previousSize=Math.round(baseFormationSize(area)*(run.mode===0?1.15:1.35));
   return Math.round(previousSize*enemyDurability);
 }
-function formationSize(area){return Math.round(previousFormationSize(area)*1.5*mobCountBoost);}
+function formationSize(area){return Math.round(previousFormationSize(area)*1.1*mobCountBoost);} // 1.52 (사용자 지시): 몹이 너무 많음 1.5→1.1
 // 1.38 (사용자 지시): 방패 구간을 뺀 모든 전투에서 10%는 잘 터지는 몹(체력 1, 조금 작게),
 // 10%는 체력 30% 높은 몹(조금 크게)
 function variedMob(enemy){
@@ -1111,7 +1121,7 @@ function variedMob(enemy){
 function regularEnemyHp(base,index){
   // Spread whole HP across the formation so a 1 HP enemy doesn't always take two hits.
   // 1.40: 어려움은 +20% 체력을 빼서 잘 터지게(단단함 대신 특징으로 어렵게)
-  const boosted=base*enemyDurability*(run.mode===2?1:mobHpBoost);
+  const boosted=base*enemyDurability*(run.mode===2?1:mobHpBoost)*areaHp(); // 1.52: 구역별 체력
   return Math.round((index+1)*boosted)-Math.round(index*boosted);
 }
 const transferSize=Math.round(20*enemyDurability);
@@ -1399,10 +1409,31 @@ function wave(){
   if(run.area===3&&run.stage===2){
     run.combat.meteor={index:0,at:1.95};
   }
-  normalFormation(size,run.stage===1?firstRoutes[run.area-1]:route); // 1.50: 구역 첫 편대는 새 등장 패턴
+  const plan=stagePlan[run.area-1][run.stage-1]; // 1.52: 원래 편대 일부를 새 패턴·큰별로 교체
+  if(plan==='burst')burstFormation();
+  else normalFormation(size,plan==='old'?route:plan);
   scheduleIntruders();
 }
 const firstRoutes=['spiral','snake','zipper','rise','spiral']; // 1.50: 1~5구역 첫 편대 등장(나선·지네·지퍼·아래 기습·나선)
+// 1.52 (사용자 지시): 구역마다 원래 편대는 1개만 남기고 새 패턴·큰별 터지기로 교체
+const stagePlan=[['spiral','old','burst'],['snake','zipper','old'],['zipper','old','burst'],['rise','old','spiral'],['spiral','burst','old']];
+const burstChildren=7;
+function burstFormation(){ // 큰별이 내려와 자리 잡고, 터지면 작은 별 7개가 사방으로 흩어짐(작은 별은 쏘지 않음, 한 방)
+  const n=run.area<=2?3:4,hp=Math.round(10*areaHp());
+  for(let i=0;i<n;i++){
+    const x=W/2+(i-(n-1)/2)*(n===3?100:78),y=120+(i%2)*38;
+    const entry={route:'drop',fromX:x,fromY:-40,delay:i*.45,duration:1.3};
+    run.entryEnd=Math.max(run.entryEnd,entry.delay+entry.duration+3);
+    run.enemies.push({baseX:x,baseY:y,x,y:-40,row:0,lane:i-(n-1)/2,wing:0,big:true,hp,phase:'formation',time:0,entry});
+  }
+}
+function burstStar(r,t){
+  for(let i=0;i<burstChildren;i++){
+    const a=i/burstChildren*Math.PI*2+Math.random()*.3,sp=95+Math.random()*35;
+    r.enemies.push({x:t.x,y:t.y,phase:'intruder',row:i%2,hp:1,split:true,fragile:true,small:true,guard:0,
+      vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*.7+55,fires:Infinity});
+  }
+}
 function normalFormation(size,route,top=89){
   const mix=run.area>=3?run.layouts[run.area]:null;
   const command=run.area===4&&run.stage===2;
@@ -1421,7 +1452,7 @@ function normalFormation(size,route,top=89){
       let fromX=route==='v'?W/2:side<0?-24:W+24;
       let fromY=route==='v'?-24:y+(route==='sweep'?18:-42);
       const slotIndex=row*5+column;
-      if(route==='spiral'){fromX=W/2;fromY=-24;delay=slotIndex*.07;duration=2.2*entryDuration;}
+      if(route==='spiral'){fromX=W/2;fromY=-24;delay=slotIndex*.11;duration=2.2*entryDuration;}
       else if(route==='zipper'){fromX=slotIndex%2?W+24:-24;fromY=y-70;delay=slotIndex*.1;duration=1.9*entryDuration;}
       else if(route==='snake'){fromX=W/2;fromY=-30;delay=slotIndex*.1;duration=3*entryDuration;}
       else if(route==='rise'){fromX=slotIndex%2?W-22:22;fromY=H+30;delay=Math.floor(slotIndex/2)*.12;duration=2.4*entryDuration;}
@@ -1712,8 +1743,8 @@ function shotHalfWidth(shot){
 }
 function shotTouchesEnemy(shot,e){
   if(e.dead||e.y<=0||(e.phase==='breakthrough'&&!e.entered)||entryGuarded(e))return false; // 1.50: 등장 1초는 탄 통과
-  const halfX=(e.phase==='escort'?16:13)+shotHalfWidth(shot);
-  const halfY=13;
+  const halfX=(e.big?25:e.phase==='escort'?16:13)+shotHalfWidth(shot);
+  const halfY=e.big?24:13;
   const travel=shot.prevY-shot.y;
   if(travel<=0)return Math.abs(shot.x-e.x)<=halfX&&Math.abs(shot.y-e.y)<=halfY;
   if(shot.prevY<e.y-halfY||shot.y>e.y+halfY)return false;
@@ -2142,7 +2173,7 @@ function updateFriendship(dt){
     launch(fanStyle,x,y-22,{special,damage});
   }else if(id===1&&r.shots.length<maxShots){
     special.next=counter?.09:.15;
-    r.shots.push({x,y:y-22,style:companions[1],ray:true,special,damage:counter?4:2});
+    r.shots.push({x,y:y-22,style:companions[1],ray:true,special,damage:(counter?4:2)*areaHp()});
   }else if(id===2&&counter){ // 1.44: 블루도 합동 반격 때 쏘기(전에는 빛만 두르고 안 쏨)
     special.next=.09;
     launch(companions[2],x,y-20,{special,damage});
@@ -2262,7 +2293,7 @@ function playerWeaponImpact(r,s,target){
       lastHookPop=now;
       soundLayers(combatSounds.hookPop);
     }
-    const splash={damage:1,style:s.style};
+    const splash={damage:areaHp(),style:s.style};
     let hits=0;
     for(const enemy of r.enemies){
       if(enemy===target||!normalWeaponTarget(r,enemy)||
@@ -2274,7 +2305,7 @@ function playerWeaponImpact(r,s,target){
     // Each of the two single-hit lanes can release one pair.
     for(const side of [-1,1]){
       r.shots.push({x,y,vx:side*Math.sqrt(3)/2*shardSpeed,vy:-shardSpeed/2,
-        remaining:shardRange,shard:true,originTarget:target,damage:1,style:s.style});
+        remaining:shardRange,shard:true,originTarget:target,damage:areaHp(),style:s.style});
     }
   }
 }
@@ -2357,10 +2388,10 @@ function hitEnemy(r,s,target){
   }
   target.dead=true;
   if(target.phase!=='escort')chargeFriendship();
-  const heavy=target.kind==='leader';
-  const swell=!heavy;
+  const heavy=target.kind==='leader'||target.big; // 1.52: 큰별은 크게 터짐
+  const swell=!heavy||target.big;
   if(!s.bomb){
-    killFeel(r,heavy||target.tough||target.splitter||target.commander);
+    killFeel(r,heavy||target.tough||target.splitter||target.commander||target.big);
     if(heavy)combatSound('stagger');
     combatSound('kill',false,heavy);
     if(swell&&!reducedMotion.matches){
@@ -2380,7 +2411,8 @@ function hitEnemy(r,s,target){
     r.scorePopups.push({x:target.x,y:target.y,points,t:scorePopupDuration,heavy});
   }
   if(!s.bomb)difficultyKillEffects(target);
-  if(target.phase==='intruder')return;
+  if(target.big)burstStar(r,target); // 1.52: 큰별 터지기
+  if(target.phase==='intruder'&&!target.small)return; // 작은 별은 처치 수에 넣어 아이템이 그대로 나옴
   r.defeated++;
   const dropPosition=s.bomb?{x:clamp(target.x,22,W-22),y:clamp(target.y,0,r.y-22)}:target;
   if(!r.escort){
@@ -2630,10 +2662,10 @@ function update(dt){
     r.fireTimer=nextShot+Math.max(0,r.fireTimer);
     r.muzzle=muzzleDuration;
     r.muzzleWeapon=weapon;
-    const damage=doubleDamagePowers.includes(power)?2:1;
+    const damage=weaponDamage[power]??1;
     const extraShot=mint&&++mint.volleys%2===0;
     const weaponImpact=power===4?'hook':power===7?'stardust':null;
-    launch(weapon,r.x,r.y-20,{damage:damage*(1+r.mode*.20),special:extraShot?mint:null,weaponImpact});
+    launch(weapon,r.x,r.y-20,{player:true,damage:damage*(1+r.mode*.20),special:extraShot?mint:null,weaponImpact});
     shotSound(power,r.bolt>0);
   }
   const speed=1+Math.min(8,Math.max(0,r.area-2))*.075+pressure[r.mode].speed;
@@ -2705,7 +2737,7 @@ function update(dt){
   wingSupport(dt);
   if(!r.breakthrough)formationAttack(speed);
   releaseMeteor(speed);
-  const formation=r.enemies.filter(e=>e.phase==='formation'&&e.y>0&&!e.entry&&!entryGuarded(e));
+  const formation=r.enemies.filter(e=>e.phase==='formation'&&!e.big&&e.y>0&&!e.entry&&!entryGuarded(e));
   // 1.40 돌격대: 쉬움은 그대로(2구역부터 1마리), 보통은 1구역부터 조금 더 자주 1마리, 어려움은 자주 2~3마리가 한꺼번에
   const diveFromArea=1; // 1.44: 쉬움도 1구역부터 돌진
   if(r.diveTimer<=0&&r.area>=diveFromArea&&formation.length&&!r.enemies.some(e=>e.phase==='warning'||e.phase==='dive')){
@@ -2859,15 +2891,16 @@ function update(dt){
       if(d.type==='shield'){ // 1.49: 보스전 선물 방패
         combatSound('pickup');gainShield(r);itemPickup('보호막 +'+shieldGain+'초',itemColors.shield);continue;
       }
-      const levelUp=d.type==='star'&&r.power<maxPower;
+      const cap=powerCap(r);if(r.power>cap)r.power=cap;
+      const levelUp=d.type==='star'&&r.power<cap;
       combatSound(levelUp?'level':'pickup');
-      const gainsShield=d.type==='star'&&r.power===maxPower;
+      const gainsShield=d.type==='star'&&r.power>=cap;
       if(d.type==='bolt')r.bolt=6;
       else if(d.type==='comet'){r.comet=6;r.cometShot=0;}
-      else if(d.type==='preview')r.preview=5;
-      else if(r.power<maxPower)r.power++;
+      else if(d.type==='preview')r.preview=8;
+      else if(r.power<cap)r.power++;
       else gainShield(r);
-      itemPickup(d.type==='star'?(gainsShield?'보호막 +'+shieldGain+'초':'무기 Lv. '+(r.power+1)):itemLabels[d.type],
+      itemPickup(d.type==='star'?(gainsShield?'MAX · 보호막 +'+shieldGain+'초':'무기 Lv. '+(r.power+1)+(r.power>=cap?' MAX':'')):itemLabels[d.type],
         itemColors[d.type]);
     }
   }
@@ -3259,7 +3292,7 @@ function paintItem(d){
     ctx.moveTo(3,-7);ctx.quadraticCurveTo(4,-16,10,-13);ctx.stroke();
     ctx.fillStyle='#ffe7a2';pixelStar(11,-13,3);
   }else if(d.type==='star'||d.type==='shield'){ // 1.46: 별 → 'Lv + 다음 단계' 구슬(사용자 선택 O), 10단계면 보호막 표시
-    const shield=d.type==='shield'||run.power>=maxPower;
+    const shield=d.type==='shield'||run.power>=powerCap();
     // 1.49: 잘 안 보인다는 의견 → 밝게 채운 큰 구슬 + 진한 큰 글씨 + 뛰는 빛 고리
     const orb=shield?'#8fd6ff':color,beat=.5+.5*Math.sin((run.clock||0)*7);
     ctx.shadowBlur=9+beat*6;ctx.shadowColor=orb;
@@ -3350,7 +3383,7 @@ function paintFormationWarnings(){
     ctx.fillText(text,W/2,y+20);
   };
   if(!r.escort&&!r.extra&&r.area===1&&r.enemies.length){
-    if(r.clock<combatWarning&&r.stage<3)banner(r.stage===1?'V자 양쪽 전개':'계단 대형 · '+label(stairSide())+' 먼저');
+    if(r.clock<combatWarning&&r.stage<3)banner(r.stage===1?({spiral:'나선 등장',snake:'지그재그 등장',zipper:'지퍼 등장',rise:'아래에서 기습'}[firstRoutes[r.area-1]]||'V자 양쪽 전개'):'계단 대형 · '+label(stairSide())+' 먼저');
     if(r.stage===3){
       for(const side of [-1,1]){
         const at=rearSwapAt(side);
@@ -3776,14 +3809,14 @@ function paint(){
       ctx.moveTo(e.x,e.y+16);ctx.lineTo(run.x,run.y-30);ctx.stroke();ctx.setLineDash(solidLine);
     }
     if(e.commander){ctx.fillStyle='#ffc76b';pixelStar(e.x,e.y,23);}
-    const size=e.phase==='shadowMinion'?23:31;
+    const size=e.big?56:e.small?24:e.phase==='shadowMinion'?23:31; // 1.52: 큰별·작은 별
     enemySprite(enemyArt(e),e,size,size);
     if(e.kind==='rear'&&e.open){ctx.strokeStyle='#9ef9e7';ctx.strokeRect(e.x-17,e.y-17,34,34);}
   }
   for(const e of run.hitGhosts){
-    const scale=1.2;
+    const scale=1.2,base=e.big?56:e.small?24:31;
     const art=enemyArt(e);
-    enemySprite(art,e,31*scale,31*scale);
+    enemySprite(art,e,base*scale,base*scale);
   }
   const defeatedBoss=run.boss;
   if(defeatedBoss?.victoryTime!==undefined&&defeatedBoss.victoryTime<2.42){

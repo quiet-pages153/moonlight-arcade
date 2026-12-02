@@ -251,3 +251,10 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 함께: 최종 선택(finalSelect)에서 동료가 1명뿐일 때 setWings에 undefined가 들어가 hud에서 오류 → 남은 동료 없으면 [선택]만, setWings는 없는 id·호위 중인 id를 걸러냄.
 - 확인: 점검 페이지에서 5구역 처음~보스 등장·선물(동료·방패)·보스 처치까지 오류 0.
 - 교훈: PowerShell `.Replace`는 모든 일치를 바꿈 → 한 곳만 바꿀 때는 앞뒤 문맥까지 넣어 유일하게.
+## 1.52 (2026-12-03) 밸런스·편대 교체·큰별 (사용자 선택: 추천 조합 + 찰리 멍거 제안)
+- 무기 상한: areaPowerCap=[3,5,7,9,9] (Lv4/6/8/10), powerCap(). 상한에서 별 → 'MAX · 보호막 +3초', HUD에 MAX, 구슬은 방패 표시. 최대 무기(preview) 5→8초.
+- 무기 세기: weaponDamage[power] 표(doubleDamagePowers 대신). 적 체력 areaHpScale=[1.2,1.8,2.4,3,3.6] (regularEnemyHp), 보스 areaBossScale=[.9,1,1.1,1.2,1.3]. 동료·특수탄·갈고리 튕김·별가루 조각도 areaHp() 배(launch: player:true만 제외).
+- 몹 수: formationSize 1.5→1.1배. stagePlan[구역][편대]: 'old'=원래 길, 'burst'=큰별, 나머지=새 등장 길. 구역마다 원래 편대 1개만 남김.
+- 큰별(burstFormation/burstStar): big:true, hp 10×areaHp, 크기 56, 판정 25×24, 돌진 안 함. 죽으면 작은 별 7개(intruder, small, split, hp1, guard 0, 쏘지 않음) — 처치 수에 들어감(아이템 유지).
+- 등장 무적 고리: showGuard(큰별·tough·지휘별)만, 빛 덩어리 없이 고리만. 첫 편대 안내 글을 실제 패턴 이름으로.
+- 측정(쉬움, 로봇 30초): 1구역 Lv4 67처치 3.7초, 3구역 Lv8 75처치 2.6초, 3구역 Lv3 42처치 5.2초, 5구역 Lv10 88처치 3.0초. 오류 0. 손맛·보스 처치 시간은 미확인. 코덱스 검토 없이 자체 작업.
