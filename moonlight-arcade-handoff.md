@@ -264,3 +264,6 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 아이템 d.fall: 빠름 1.55(20%, 꼬리 빛)·보통 1(45%)·느림 .62(20%)·도망(15%, star만: 좌우 26px 흔들림 + 토끼 70px 안이면 최대 50px 비킴). companion·bomb·shield는 늘 보통.
 - 사용자 지시(2026-12-03): 아이디어를 말하면 바로 만들지 말고 의견(장단점·추천)부터. 
 - 확인: 오류 0, 문구 화면 확인. 큰별 터지는 순간 사진은 못 찍음.
+## 1.54 (2026-12-03) 설치 팝업
+- js/install-popup.js + index.html의 #installGuide(대장 플레이와 같은 방식). 카톡·이미 설치(standalone)·file://면 안 뜸. 안드로이드 크롬은 beforeinstallprompt가 로드 3초 안에 오면 팝업, '지금 설치하기'로 prompt(). 아이폰 사파리는 1초 뒤 공유→홈 화면에 추가 안내. 페이지 로드당 한 번, 새 저장 키·서비스 워커 없음.
+- 실기기 미확인: 서비스 워커가 없어 안드로이드 크롬이 beforeinstallprompt를 안 보낼 수 있음(그러면 안드로이드 팝업 없음). 시험: 스크래치 ip.py 12경우(가짜 설치 이벤트) 통과.

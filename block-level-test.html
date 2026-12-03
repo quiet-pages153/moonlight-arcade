@@ -4,13 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.53",
+  "version": "1.54",
   "date": "2026-12-03",
   "notes": [
-    "큰별이 터지면 작은 별 10개가 두 겹으로 흩어지고, 더 크게 펑 터져요.",
-    "구역 첫 편대에 '적 출현 중 · 잠깐 무적' 문구가 떠요.",
-    "아이템마다 떨어지는 속도가 달라요: 빠름(꼬리 빛)·보통·느림, 무기 별은 가끔 살짝 도망가요.",
-    "큰 몹이 터질 때 효과를 키웠어요."
+    "크롬·사파리에서 열면 \"폰에 깔기\" 안내 창이 떠요(이미 설치했거나 카톡 안에서는 안 떠요)."
   ]
 };
 </script>
@@ -294,6 +291,15 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
   #home:has(#home-update:not([hidden])) #home-version{position:static;order:1;flex:none;margin:3px auto 0}
   #home-update{position:static;align-self:stretch;flex:none}
 }
+#installGuide{width:min(340px,92vw);max-width:none;padding:22px 20px 14px;border:3px solid #e4b55e;border-radius:24px;background:#211039;color:#fff3df;text-align:center;box-shadow:0 0 0 3px #58347d,0 12px 40px #000a;word-break:keep-all;overflow-wrap:break-word}
+#installGuide::backdrop{background:#0b0418c7}
+#installGuide img{display:block;width:72px;height:72px;margin:0 auto 12px;border-radius:18px}
+#installGuide h2{margin:0 0 12px;font-size:22px;font-weight:800;line-height:1.3;color:#ffe287;text-wrap:balance}
+#installGuide p,#installGuide li{margin:0;font-size:16px;line-height:1.45;color:#fff3df;font-weight:600}
+#installGuide .installWhy{display:grid;gap:6px;margin-bottom:16px}
+#installGuide ol{display:grid;gap:8px;margin:0 0 16px;padding:12px 12px 12px 34px;text-align:start;background:#372450;border-radius:14px}
+#installGuide .installMain{display:block;width:100%;min-height:60px;margin:0;font-size:20px;font-weight:800;color:#2b1240;border:0;border-radius:16px;background:linear-gradient(180deg,#ffe48f,#f0b443);box-shadow:inset 0 -4px 0 #c98a2a}
+#installGuide #installLater{display:block;width:100%;min-height:44px;margin-top:6px;font-size:16px;font-weight:700;color:#fff3df;border:0;background:transparent}
 </style>
 <script>
 // 1.37: 폰 주소창이 숨었다 나타날 때 100dvh가 실제 보이는 높이와 어긋나 아래가 잘리던 문제 → 실제 보이는 높이로 맞춤
@@ -455,6 +461,14 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </div>
 <div id="sb-panel" hidden role="dialog" aria-modal="true" aria-labelledby="sb-panel-title"><div class="panel"><h2 id="sb-panel-title"></h2><p id="sb-panel-message"></p><button id="sb-primary"></button><button id="sb-secondary"></button><button id="sb-change-difficulty" hidden>난이도 바꾸기</button><button id="sb-mute" aria-label="효과음" aria-pressed="true">♪ 켬</button><button id="sb-music" aria-pressed="true">배경음악 켬</button><button id="sb-reset-wins" hidden>누적 완주 초기화</button><button id="sb-open-test" hidden>단계 테스트</button></div></div>
 </section>
+<dialog id="installGuide" aria-labelledby="installTitle">
+<img src="assets/icons/icon-192.png" alt="" width="72" height="72">
+<h2 id="installTitle">달빛 오락실을 폰에 깔아요</h2>
+<div class="installWhy"><p>홈 화면 아이콘으로 바로 열려요.</p><p>주소창 없이 화면을 넓게 써요.</p><p>게임할 때 조작이 더 편해요.</p></div>
+<ol id="installIosSteps" hidden><li>아래 가운데 공유 버튼(□↑) 누르기</li><li>'홈 화면에 추가' 누르기</li><li>오른쪽 위 '추가' 누르기</li></ol>
+<button id="installNow" class="installMain" type="button" hidden>지금 설치하기</button>
+<form method="dialog"><button id="installOk" class="installMain" type="submit" hidden>알겠어요</button><button id="installLater" type="submit" hidden>다음에 할게요</button></form>
+</dialog>
 <dialog id="soundPanel" aria-labelledby="soundTitle">
 <h2 id="soundTitle">소리 설정</h2>
 <label class="soundRow" for="musicVolume">배경음악 <output id="musicValue"></output>
@@ -7127,6 +7141,46 @@ if (testMode) {
   };
   start(false,Number(picker.value));
 }
+})();
+</script>
+<script>
+// 설치 팝업 (대장 플레이와 같은 방식). 저장 키·서비스 워커 없음.
+(()=>{
+const ua=navigator.userAgent;
+const isKakao=/KAKAOTALK/i.test(ua);
+const isAndroid=/Android/i.test(ua);
+const isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isIOSSafari=isIOS&&/Version\/.*Safari\//i.test(ua)&&!/CriOS|FxiOS|EdgiOS/i.test(ua);
+const standaloneMode=matchMedia('(display-mode: standalone)');
+const guide=document.getElementById('installGuide');
+if(!guide||typeof guide.showModal!=='function'||location.protocol==='file:')return;
+const now=document.getElementById('installNow'),ok=document.getElementById('installOk'),later=document.getElementById('installLater'),steps=document.getElementById('installIosSteps');
+let promptEvent,shown=false,installed=false;
+const blocked=()=>isKakao||installed||standaloneMode.matches||!!navigator.standalone;
+function show(){
+  if(blocked()||shown)return;
+  const canPrompt=!!promptEvent;
+  now.hidden=later.hidden=!canPrompt;
+  ok.hidden=steps.hidden=canPrompt;
+  shown=true;
+  guide.showModal();
+  (canPrompt?now:ok).focus();
+}
+addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  if(blocked())return;
+  promptEvent=e;
+  if(!shown&&performance.now()<=3000)show();
+});
+now.addEventListener('click',async()=>{
+  if(!promptEvent||blocked())return guide.close();
+  const p=promptEvent;promptEvent=undefined;now.disabled=true;
+  try{await p.prompt();}catch{}
+  now.disabled=false;guide.close();
+});
+addEventListener('appinstalled',()=>{installed=true;promptEvent=undefined;if(guide.open)guide.close();});
+standaloneMode.addEventListener?.('change',()=>{if(blocked()&&guide.open)guide.close();});
+if(isIOSSafari&&!blocked())setTimeout(show,1000);
 })();
 </script>
 </html>

@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script src="js/version.js?v=1.53"></script>
+<script src="js/version.js?v=1.54"></script>
 <script>
 (function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
 if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
@@ -287,6 +287,15 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
   #home:has(#home-update:not([hidden])) #home-version{position:static;order:1;flex:none;margin:3px auto 0}
   #home-update{position:static;align-self:stretch;flex:none}
 }
+#installGuide{width:min(340px,92vw);max-width:none;padding:22px 20px 14px;border:3px solid #e4b55e;border-radius:24px;background:#211039;color:#fff3df;text-align:center;box-shadow:0 0 0 3px #58347d,0 12px 40px #000a;word-break:keep-all;overflow-wrap:break-word}
+#installGuide::backdrop{background:#0b0418c7}
+#installGuide img{display:block;width:72px;height:72px;margin:0 auto 12px;border-radius:18px}
+#installGuide h2{margin:0 0 12px;font-size:22px;font-weight:800;line-height:1.3;color:#ffe287;text-wrap:balance}
+#installGuide p,#installGuide li{margin:0;font-size:16px;line-height:1.45;color:#fff3df;font-weight:600}
+#installGuide .installWhy{display:grid;gap:6px;margin-bottom:16px}
+#installGuide ol{display:grid;gap:8px;margin:0 0 16px;padding:12px 12px 12px 34px;text-align:start;background:#372450;border-radius:14px}
+#installGuide .installMain{display:block;width:100%;min-height:60px;margin:0;font-size:20px;font-weight:800;color:#2b1240;border:0;border-radius:16px;background:linear-gradient(180deg,#ffe48f,#f0b443);box-shadow:inset 0 -4px 0 #c98a2a}
+#installGuide #installLater{display:block;width:100%;min-height:44px;margin-top:6px;font-size:16px;font-weight:700;color:#fff3df;border:0;background:transparent}
 </style>
 <script>
 // 1.37: 폰 주소창이 숨었다 나타날 때 100dvh가 실제 보이는 높이와 어긋나 아래가 잘리던 문제 → 실제 보이는 높이로 맞춤
@@ -448,6 +457,14 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </div>
 <div id="sb-panel" hidden role="dialog" aria-modal="true" aria-labelledby="sb-panel-title"><div class="panel"><h2 id="sb-panel-title"></h2><p id="sb-panel-message"></p><button id="sb-primary"></button><button id="sb-secondary"></button><button id="sb-change-difficulty" hidden>난이도 바꾸기</button><button id="sb-mute" aria-label="효과음" aria-pressed="true">♪ 켬</button><button id="sb-music" aria-pressed="true">배경음악 켬</button><button id="sb-reset-wins" hidden>누적 완주 초기화</button><button id="sb-open-test" hidden>단계 테스트</button></div></div>
 </section>
+<dialog id="installGuide" aria-labelledby="installTitle">
+<img src="assets/icons/icon-192.png" alt="" width="72" height="72">
+<h2 id="installTitle">달빛 오락실을 폰에 깔아요</h2>
+<div class="installWhy"><p>홈 화면 아이콘으로 바로 열려요.</p><p>주소창 없이 화면을 넓게 써요.</p><p>게임할 때 조작이 더 편해요.</p></div>
+<ol id="installIosSteps" hidden><li>아래 가운데 공유 버튼(□↑) 누르기</li><li>'홈 화면에 추가' 누르기</li><li>오른쪽 위 '추가' 누르기</li></ol>
+<button id="installNow" class="installMain" type="button" hidden>지금 설치하기</button>
+<form method="dialog"><button id="installOk" class="installMain" type="submit" hidden>알겠어요</button><button id="installLater" type="submit" hidden>다음에 할게요</button></form>
+</dialog>
 <dialog id="soundPanel" aria-labelledby="soundTitle">
 <h2 id="soundTitle">소리 설정</h2>
 <label class="soundRow" for="musicVolume">배경음악 <output id="musicValue"></output>
@@ -458,8 +475,9 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="soundButtons"><button id="soundMute" type="button">음소거</button><button id="vibrationToggle" aria-pressed="true" type="button">진동 켬</button><button id="soundDone" type="button">닫기</button></div>
 </dialog>
 </main>
-<script src="js/arcade-home.js?v=1.53"></script>
-<script src="js/firework-bank.js?v=1.53"></script>
-<script src="js/moon-rabbit.js?v=1.53"></script>
-<script src="js/starlight-blocks.js?v=1.53"></script>
+<script src="js/arcade-home.js?v=1.54"></script>
+<script src="js/firework-bank.js?v=1.54"></script>
+<script src="js/moon-rabbit.js?v=1.54"></script>
+<script src="js/starlight-blocks.js?v=1.54"></script>
+<script src="js/install-popup.js?v=1.54"></script>
 </html>
