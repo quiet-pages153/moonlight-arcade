@@ -267,3 +267,10 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 ## 1.54 (2026-12-03) 설치 팝업
 - js/install-popup.js + index.html의 #installGuide(대장 플레이와 같은 방식). 카톡·이미 설치(standalone)·file://면 안 뜸. 안드로이드 크롬은 beforeinstallprompt가 로드 3초 안에 오면 팝업, '지금 설치하기'로 prompt(). 아이폰 사파리는 1초 뒤 공유→홈 화면에 추가 안내. 페이지 로드당 한 번, 새 저장 키·서비스 워커 없음.
 - 실기기 미확인: 서비스 워커가 없어 안드로이드 크롬이 beforeinstallprompt를 안 보낼 수 있음(그러면 안드로이드 팝업 없음). 시험: 스크래치 ip.py 12경우(가짜 설치 이벤트) 통과.
+
+## 1.55 (2026-12-03) 별빛 블록 가로 삭제·화면 안내, 홈 게임 설명 (별빛 블록 창, 사용자 "올려줘")
+- 가로 삭제: 바닥(riseDue)이 올라올 때 아이템이 없고 판에 숨은 별이 없으면 올라온 rubble 한 칸을 'rubbleStar'로. 그 칸이 지워지면 state.lineItem=1(최대 1, 쓰기 전엔 새 별 없음, 1·2단계·연습엔 없음). 버튼 #sb-line(세로와 십자 사이)·B 키, cost=linePower(0). 한 줄 삭제+위 한 칸 내림(collapseRows), scoreRows(1)로 점수·완주 반영, 별빛 게이지는 안 줌. 빈 줄은 발동 안 함.
+- 화면 안내 #sb-guide 9단계: 첫 진입 시, 일시정지 창 '화면 설명'(옛 '단계 테스트' 자리).
+- 단계 테스트 삭제: testMode·#sb-test-tools·block-level-test.html(파일·빌드) 삭제. 시험은 review/블록시험훅.html(깃 제외, state를 window.__sb()로 엿봄).
+- 홈 '게임 설명' 버튼(#home-guide-open)과 창: 내용은 js/game-guides.js의 window.moonlightGameGuides 배열. 새 게임은 한 묶음 추가. 슈팅이 바뀌면 그 묶음도 고칠 것.
+- 검수: 코덱스 반박 검토 3건 수정(빈 줄 발동, 가로 삭제 뒤 활성 블록 겹침 패배, Esc 반복으로 일시정지 풀림). 브라우저 384x854·320x568에서 숨은 별→획득→가로 폭발(점수·줄 수 반영) 확인. 소리·손맛은 폰 확인 필요.

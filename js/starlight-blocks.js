@@ -28,8 +28,7 @@ if (typeof Image === 'function') {
     tileArt[type].src = src;
   }
 }
-const testMode = typeof location !== 'undefined' && (new URLSearchParams(location.search).has('block-test') || location.hash === '#block-test' || document.documentElement?.hasAttribute('data-block-test'));
-const storageKey = testMode ? 'moonlight-starlight-blocks-test-v1' : 'moonlight-starlight-blocks-v1';
+const storageKey = 'moonlight-starlight-blocks-v1';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const empty = () => Array(width).fill(null);
 const difficulties = {
@@ -488,7 +487,7 @@ function update() {
   get('best-time').textContent = stats.bestTime === null ? '—' : formatTime(stats.bestTime);
   get('reset-wins').hidden = state.mode !== 'paused';
   get('change-difficulty').hidden = state.mode !== 'paused';
-  get('open-test').hidden = testMode || state.mode !== 'paused';
+  get('guide-open').hidden = state.mode !== 'paused';
   get('reset-wins').disabled = stats.wins === 0;
   score.textContent = state.score.toLocaleString('ko-KR');
   score.setAttribute('data-wide',score.textContent.length > 5 ? 'true' : 'false');
@@ -521,15 +520,19 @@ function update() {
 function canAim() {
   return !state.dropFlight && (state.mode === 'lesson' || (state.mode === 'play' && !!state.active));
 }
+const linePower = 0;
+const hasPower = cost => cost === linePower ? state.lineItem === 1 : state.charge >= cost;
 function updatePowers() {
   gauge.setAttribute('aria-label','별빛 '+state.charge+'/5');
   starSlots.forEach((slot,i) => slot.classList.toggle('ready',i < state.charge));
   const aiming = state.mode === 'aim';
-  for (const [id,cost] of [['meteor',3],['cross',5]]) {
+  for (const [id,cost] of [['meteor',3],['line',linePower],['cross',5]]) {
     const button = get(id);
-    button.disabled = !(aiming || canAim()) || state.charge < cost;
+    button.disabled = !(aiming || canAim()) || !hasPower(cost);
     button.setAttribute('aria-pressed',String(aiming && state.cost === cost));
   }
+  get('line-count').textContent = '×'+state.lineItem;
+  get('line').setAttribute('aria-label','가로 ×'+state.lineItem);
   get('pause').disabled = state.mode === 'lesson';
   canvas.classList.toggle('sb-full',state.charge === 5);
 }
@@ -552,6 +555,10 @@ function panel(title, message, primary, secondary = '오락실') {
 }
 function finish(won = false) {
   state.mode = 'ended';
+  for (const row of state.board) {
+    const x = row.indexOf('rubbleStar');
+    if (x >= 0) row[x] = 'rubble';
+  }
   clearChargeFlights();
   if (/^(세로|십자) 삭제 준비!$/.test(get('notice').textContent)) state.toastUntil = 0;
   shell.classList.toggle('sb-ended',true);
@@ -571,7 +578,7 @@ function finish(won = false) {
   sound(won ? [523,659,784,1047] : [392,330,262]);
   update();
 }
-function start(lesson, level = 1, difficulty = lesson ? 'easy' : record.difficulty) {
+function start(lesson, difficulty = lesson ? 'easy' : record.difficulty) {
   cancelAddedSounds();
   sound([]);
   lastSoftDrop = -Infinity;
@@ -588,7 +595,7 @@ function start(lesson, level = 1, difficulty = lesson ? 'easy' : record.difficul
   get('intro').hidden = get('panel').hidden = get('notice').hidden = true;
   get('lesson').hidden = !lesson;
   state = {board:Array.from({length:height},empty), queue:[], active:null, mode:lesson?'lesson':'play', difficulty,
-    score:0, lines:(level-1)*6, combo:0, bestCombo:0, level, charge:0, target:null, flash:null, lessonPlaced:false,
+    score:0, lines:0, combo:0, bestCombo:0, level:1, charge:0, lineItem:0, target:null, flash:null, lessonPlaced:false,
     runTime:0, clockTenth:0, placements:0, attacks:[], chargeFlights:[]};
   if (lesson) {
     state.queue.push('O','L','T');
@@ -596,7 +603,6 @@ function start(lesson, level = 1, difficulty = lesson ? 'easy' : record.difficul
     get('lesson-text').textContent = '판을 옆으로 밀어 점선을 빈틈에 맞춘 뒤 떨어뜨려 보세요.';
     get('skip').textContent = '건너뛰기';
   }
-  if (level > 1) planAttacks(attackLevel(level));
   spawn();
   update();
   canvas.focus({preventScroll:true});
@@ -650,12 +656,6 @@ difficultyButtons.forEach((button,i) => {
   button.onfocus = () => highlightDifficulty(i,false);
   button.onclick = () => {
     const key = difficultyKeys[i];
-    if (testMode) {
-      get('test-difficulty').value = key;
-      get('test-difficulty').onchange();
-      get('test-start').click();
-      return;
-    }
     selectDifficulty(key);
     start(false);
   };
@@ -773,6 +773,15 @@ function riseDue() {
     risen += rows.length;
   }
   if (risen) {
+    if (state.mode !== 'lesson' && state.lineItem === 0 &&
+        !state.board.some(row => row.includes('rubbleStar'))) {
+      const cells = state.board.slice(-risen).flatMap(row => row.flatMap((type,x) =>
+        type === 'rubble' ? [{row,x}] : []));
+      if (cells.length) {
+        const {row,x} = cells[Math.floor(Math.random()*cells.length)];
+        row[x] = 'rubbleStar';
+      }
+    }
     state.riseAt = performance.now();
     state.riseRows = risen;
     toast('별먼지 바닥 +'+risen+'줄',1000);
@@ -904,6 +913,7 @@ function action(name, manual = true) {
     }
   }
 }
+let starPulse = 0;
 function drawBlock(x,y,type,ghost = false) {
   const px = x * unit, py = y * unit;
   const color = colors[type] || '#766478';
@@ -926,6 +936,19 @@ function drawBlock(x,y,type,ghost = false) {
   ctx.fillStyle = '#ffffff85'; ctx.fillRect(px+3,py+3,unit-7,2);
   ctx.fillStyle = '#ffffff42'; ctx.fillRect(px+3,py+5,2,unit-11);
   ctx.fillStyle = '#30184b55'; ctx.fillRect(px+5,py+unit-7,unit-8,4);
+  if (type === 'rubbleStar' && state.mode !== 'ended') {
+    ctx.save();
+    ctx.fillStyle = '#3a2350';
+    ctx.fillRect(px+2,py+2,unit-4,unit-4);
+    ctx.fillStyle = '#ffe178';
+    ctx.shadowColor = '#ffc249';
+    ctx.shadowBlur = 5+starPulse*3;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold '+(24+starPulse*2)+'px system-ui';
+    ctx.fillText('★',px+unit/2,py+unit/2+1);
+    ctx.restore();
+  }
   if (blockSymbols[type]) {
     ctx.fillStyle = '#2e164e78';
     ctx.font = 'bold 15px system-ui';
@@ -1022,6 +1045,11 @@ function clearChargeFlights() {
   state.readyEffect = null;
   starSlots.forEach(slot => slot.classList.remove('sb-spark'));
 }
+function queueLineItem({x,y}, start) {
+  if (state.lineItem || state.mode === 'lesson' || state.beforeAim === 'lesson') return;
+  state.lineItem = 1;
+  state.chargeFlights.push({row:y,center:x+.5,start,line:true});
+}
 function queueCharge(flash, amount) {
   if (state.mode === 'ended') return;
   const flights = state.chargeFlights;
@@ -1045,19 +1073,24 @@ function advanceCharge(now) {
   const flights = state.chargeFlights;
   flights.forEach(flight => {
     const t = (now-flight.start)/400;
+    if (t >= 0 && flight.line && !flight.announced) {
+      flight.announced = true;
+      toast('가로 삭제 획득!');
+      sound([523,659,784,1047]);
+    }
     if (t < 0 || t >= 1 || reducedMotion.matches) return;
-    const slot = starSlots[flight.slotIndex];
+    const slot = flight.line ? get('line') : starSlots[flight.slotIndex];
     if (!flight.star) {
       flight.star = document.createElement('span');
       flight.star.className = 'sb-flight';
       flight.star.setAttribute('aria-hidden','true');
-      flight.star.textContent = '✦';
+      flight.star.textContent = flight.line ? '★' : '✦';
       flight.star.style.fontSize = '38px';
       flight.star.style.width = flight.star.style.lineHeight = '38px';
       flight.star.style.textAlign = 'center';
       gauge.closest('.sb-scene').append(flight.star);
     }
-    if (flight.slot !== slot) {
+    if (flight.line || flight.slot !== slot) {
       const scene = flight.star.parentElement.getBoundingClientRect();
       const board = canvas.getBoundingClientRect();
       const target = slot.getBoundingClientRect();
@@ -1069,15 +1102,18 @@ function advanceCharge(now) {
     }
     const eased = t*(2-t);
     const arc = Math.sin(t*Math.PI);
-    const x = flight.fromX+(flight.toX-flight.fromX)*eased+arc*42;
-    const y = flight.fromY+(flight.toY-flight.fromY)*eased-arc*88;
+    const x = flight.fromX+(flight.toX-flight.fromX)*eased+arc*(flight.line ? 0 : 42);
+    const y = flight.fromY+(flight.toY-flight.fromY)*eased-arc*(flight.line ? 28 : 88);
     flight.star.style.textShadow = '0 0 8px #ffc144, 0 0 14px #ff9acb, '+
       [-1,-2,-3,-4].map(i => (i*6*arc)+'px '+(i*5*arc)+'px #ffda7a').join(', ');
     flight.star.style.transform = 'translate('+x+'px,'+y+'px)';
   });
-  while (flights[0] && now >= flights[0].start+400) {
-    const flight = flights.shift();
+  for (let i=0;i<flights.length;) {
+    const flight = flights[i];
+    if (now < flight.start+400) { i++; continue; }
+    flights.splice(i,1);
     flight.star?.remove();
+    if (flight.line) continue;
     if (state.charge > flight.slotIndex) {
       const slot = starSlots[flight.slotIndex];
       slot.classList.remove('sb-spark');
@@ -1118,6 +1154,10 @@ function beginClear(board, rows, active, combo, charge = 0, points) {
     state.flash.scoreLabel = '+'+points.toLocaleString('ko-KR');
   }
   queueCharge(state.flash,charge);
+  ordered.forEach((y,index) => {
+    const x = board[y].indexOf('rubbleStar');
+    if (x >= 0) queueLineItem({x,y},start+clearWindup+index*clearIntervalMs);
+  });
   if (state.flash.quad && !ordinary) state.quadEffect = state.flash;
   if (record.muted) return;
   if (audio?.state !== 'running') {
@@ -1150,7 +1190,7 @@ function beginClear(board, rows, active, combo, charge = 0, points) {
   }
 }
 
-function drawAimGuide(target, cross) {
+function drawAimGuide(target, cross, line) {
   const y = boardHeight * (target && target.y < height/2 ? 2/3 : 1/3);
   const x = boardWidth/2;
   ctx.save();
@@ -1162,13 +1202,14 @@ function drawAimGuide(target, cross) {
   ctx.lineWidth = 4;
   ctx.strokeStyle = '#211034';
   ctx.fillStyle = '#fff1cc';
-  const title = cross ? '십자로 삭제됩니다.' : '세로줄이 삭제됩니다.';
+  const title = line ? '가로줄이 삭제됩니다.' : cross ? '십자로 삭제됩니다.' : '세로줄이 삭제됩니다.';
   ctx.font = 'bold 22px system-ui';
   ctx.strokeText(title,x,y-12);
   ctx.fillText(title,x,y-12);
   ctx.font = '17px system-ui';
-  ctx.strokeText('블럭을 선택하세요.',x,y+13);
-  ctx.fillText('블럭을 선택하세요.',x,y+13);
+  const hint = line && target ? '같은 줄을 다시 누르거나 Enter' : '블럭을 선택하세요.';
+  ctx.strokeText(hint,x,y+13);
+  ctx.fillText(hint,x,y+13);
   ctx.restore();
 }
 
@@ -1351,10 +1392,11 @@ function drawPowerBeam(flash, age) {
   const radius = unit*(flash.cross ? .49 : .44)*(1-fade*.5);
   ctx.save();
   ctx.globalAlpha = 1-fade;
-  for (const [scale,color] of [[1,'#b86f9d'],[.74,gold],[.25,white]]) {
+  for (const [scale,color] of [[1,flash.line ? '#dc8b2d' : '#b86f9d'],[.74,gold],[.25,white]]) {
     const w = radius*scale;
     ctx.fillStyle = color;
-    ctx.fillRect(x-w,y-reach,w*2,reach*2);
+    if (flash.line) ctx.fillRect(0,y-w,boardWidth,w*2);
+    else ctx.fillRect(x-w,y-reach,w*2,reach*2);
     if (flash.cross) ctx.fillRect(x-reach,y-w,reach*2,w*2);
   }
   ctx.restore();
@@ -1385,12 +1427,19 @@ function drawPowerEffect(flash, age) {
       const t = age/(powerTitleMs-flash.hitStop);
       if (t < 1) starlightBurst(x,y,t,flash.cross ? 5 : 3,flash.cross ? 174 : 110,112);
       drawPowerShards(flash,age);
+      if (flash.line && t < 1) {
+        ctx.save();
+        ctx.globalAlpha = 1-t;
+        ctx.fillStyle = gold;
+        for (let cx=0;cx<width;cx++) burstStars((cx+.5)*unit,y,t,3,65,6);
+        ctx.restore();
+      }
     }
   }
   const t = introAge/(still ? powerStillTitleMs : powerTitleMs);
   if (t >= 1) return;
   const alpha = Math.min(1,(1-t)*2.5);
-  drawEffectText(flash.cross ? '십자 폭발!' : '별빛 폭발!',boardWidth/2,265,flash.cross ? 47 : 43,gold,alpha);
+  drawEffectText(flash.line ? '가로 폭발!' : flash.cross ? '십자 폭발!' : '별빛 폭발!',boardWidth/2,265,flash.cross ? 47 : 43,gold,alpha);
   drawEffectText('+'+flash.tiles.length+'칸',boardWidth/2,307,24,white,alpha);
 }
 
@@ -1589,6 +1638,7 @@ function updateLayout() {
     const scale = cellPixels / unit;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
   }
+  if (!get('guide').hidden) placeGuide();
 }
 
 // The game frame consumes all viewport events together before updating or drawing.
@@ -1606,6 +1656,7 @@ function shakeBoard(small = false, big = false) {
 }
 
 function draw(now) {
+  starPulse = reducedMotion.matches ? 0 : Math.sin((state.effectsPausedAt ?? now)/240);
   particlesLeft = maxParticles;
   ctx.fillStyle = '#160d27';
   ctx.fillRect(0,0,boardWidth,boardHeight);
@@ -1800,8 +1851,16 @@ function draw(now) {
   }
   if (state.mode === 'aim') {
     const cross = state.cost === 5;
-    drawAimGuide(state.target,cross);
-    if (state.target) drawMeteorTarget(state.target,cross,now);
+    const line = state.cost === linePower;
+    drawAimGuide(state.target,cross,line);
+    if (state.target && line) {
+      const y = state.target.y*unit;
+      ctx.fillStyle = '#ffce5f52';
+      ctx.fillRect(0,y,boardWidth,unit);
+      ctx.strokeStyle = '#ffe39a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1,y+1,boardWidth-2,unit-2);
+    } else if (state.target) drawMeteorTarget(state.target,cross,now);
   }
 }
 
@@ -1824,7 +1883,8 @@ function tick(now) {
     playPowerHits(now);
     if (now >= state.power.until) advancePower(now);
   }
-  if (state.mode === 'finishing' && now >= state.nextPieceAt) finish(true);
+  if (state.mode === 'finishing' && now >= state.nextPieceAt &&
+      !state.chargeFlights.some(flight => flight.line)) finish(true);
   const flying = state.dropFlight;
   if (!powering && state.mode === 'play') {
     state.runTime += Math.max(0,elapsed);
@@ -1862,7 +1922,7 @@ function tick(now) {
 function aim(cost = 3) {
   const aiming = state.mode === 'aim';
   if (aiming && state.cost === cost) { closeAim(); return; }
-  if ((!aiming && !canAim()) || state.charge < cost) return;
+  if ((!aiming && !canAim()) || !hasPower(cost)) return;
   state.cost = cost;
   pointer = null;
   if (!aiming) state.beforeAim = state.mode;
@@ -1894,6 +1954,62 @@ function pause(exit = false) {
   panel(exit?'오락실로 돌아갈까요?':'잠깐 쉬어요', '점수 ' + state.score + ' · 콤보 ' + state.combo, '계속하기', '기록 남기고 나가기');
   update();
 }
+const guide = get('guide');
+const guideSteps = [
+  ['점수와 단계', '.sb-hud', '줄을 지워 점수를 얻어요. 6줄마다 단계가 오르고 60줄을 지우면 완주예요.'],
+  ['다음 블록', '.sb-preview', '이어서 떨어질 블록 두 개를 미리 볼 수 있어요.'],
+  ['별빛 게이지', '#sb-stars', '한 번에 여러 줄을 지우거나 연속으로 줄을 지우면 별빛이 모여요.'],
+  ['세로 ★3 · 십자 ★5', '#sb-meteor,#sb-cross', '별빛을 모아 세로줄이나 십자를 지워요. 버튼을 누른 뒤 판에서 대상을 골라 다시 누르면 발동해요. PC에서는 M으로 세로, N으로 십자를 조준해요.'],
+  ['가로 삭제', '#sb-line', '별먼지 바닥 속 금빛 별을 지우면 가로 삭제를 한 개 얻어요. 버튼이나 B 키로 조준하고 같은 줄을 다시 누르거나 Enter로 확인해요.'],
+  ['별먼지 바닥 경고', '#sb-guide-warning', '쉬움과 보통은 3단계부터, 어려움은 2단계부터 바닥이 올라와요. 경고에서 몇 블록 뒤에 몇 줄이 올라올지 볼 수 있어요.'],
+  ['기록판', '.sb-records', '난이도와 플레이 시간, 최단 완주, 누적 완주, 최고점을 볼 수 있어요.'],
+  ['뒤로 · 일시정지', '#sb-back,#sb-pause', '왼쪽 버튼으로 오락실에 돌아가고 오른쪽 버튼으로 게임을 멈춰요. 일시정지 창에서 이 안내를 다시 열 수 있어요.'],
+  ['조작법', '#sb-field', '좌우로 밀어 이동하고 탭해서 회전해요. 아래로 짧게 밀면 두 칸, 길게 쓸면 즉시 낙하해요. PC에서는 ← → 이동, ↑ 회전, ↓ 내리기, Z 반대 회전, Space 즉시 낙하, Esc 일시정지예요.']
+];
+let guideIndex = 0;
+function placeGuide() {
+  const bounds = guide.getBoundingClientRect();
+  const rectangle = (left,top,right,bottom) => 'M'+left+' '+top+'H'+right+'V'+bottom+'H'+left+'Z';
+  const path = [rectangle(0,0,bounds.width,bounds.height)];
+  let center = 0;
+  const targets = stage.querySelectorAll(guideSteps[guideIndex][1]);
+  for (const target of targets) {
+    const {left,top,right,bottom} = target.getBoundingClientRect();
+    path.push(rectangle(Math.max(0,left-bounds.left-2),Math.max(0,top-bounds.top-2),
+      Math.min(bounds.width,right-bounds.left+2),Math.min(bounds.height,bottom-bounds.top+2)));
+    center += (top+bottom)/2-bounds.top;
+  }
+  get('guide-shade').style.clipPath = 'path(evenodd,"'+path.join(' ')+'")';
+  guide.dataset.bottom = String(center/targets.length < bounds.height/2);
+}
+function showGuideStep(index) {
+  if (index >= guideSteps.length) { closeGuide(); return; }
+  guideIndex = Math.max(0,index);
+  const [title,,description] = guideSteps[guideIndex];
+  get('guide-title').textContent = title;
+  get('guide-text').textContent = description;
+  get('guide-next').textContent = guideIndex === guideSteps.length-1 ? '마치기' : '다음';
+  get('guide-warning').hidden = guideIndex !== 5;
+  placeGuide();
+}
+function openGuide() {
+  get('panel').hidden = get('intro').hidden = true;
+  stage.inert = true;
+  guide.hidden = false;
+  showGuideStep(0);
+  get('guide-next').focus({preventScroll:true});
+}
+function closeGuide() {
+  guide.hidden = get('guide-warning').hidden = true;
+  stage.inert = false;
+  const paused = state.mode === 'paused';
+  get(paused ? 'panel' : 'intro').hidden = false;
+  get(paused ? 'guide-open' : 'practice').focus({preventScroll:true});
+}
+get('guide-open').onclick = openGuide;
+get('guide-next').onclick = () => showGuideStep(guideIndex+1);
+get('guide-skip').onclick = closeGuide;
+
 get('back').onclick = () => pause(true);
 get('pause').onclick = () => pause();
 get('mute').onclick = () => {
@@ -1902,11 +2018,6 @@ get('mute').onclick = () => {
   save();
   update();
   if (!record.muted) sound([523]);
-};
-get('open-test').onclick = () => {
-  const url = new URL(location.href);
-  url.hash = 'block-test';
-  window.open(url.href,'_blank','noopener');
 };
 get('reset-wins').onclick = () => {
   if (state?.mode !== 'paused') return;
@@ -1924,15 +2035,20 @@ get('music').onclick = () => { record.musicMuted = !record.musicMuted; save(); u
 get('practice').onclick = () => start(true);
 get('intro-skip').onclick = completeLesson;
 get('meteor').onclick = () => aim(3);
+get('line').onclick = () => aim(linePower);
 get('cross').onclick = () => aim(5);
 function activatePower() {
   if (!state.target) return;
-  state.power = {target:state.target,cross:state.cost === 5,phase:'hit',chain:0,rounds:0,until:performance.now(),
+  if (state.cost === linePower && !state.board[state.target.y]?.some(Boolean)) { toast('블록이 있는 줄을 골라요'); return; }
+  state.power ={target:state.target,cross:state.cost === 5,line:state.cost === linePower,phase:'hit',chain:0,rounds:0,until:performance.now(),
     keepLock:state.resets >= 8 && !!state.active && grounded()};
   state.mode = 'power';
-  state.charge -= state.cost;
-  if (state.charge < 3) cancelAddedSounds('charge3');
-  if (state.charge < 5) cancelAddedSounds('charge5');
+  if (state.power.line) state.lineItem = 0;
+  else {
+    state.charge -= state.cost;
+    if (state.charge < 3) cancelAddedSounds('charge3');
+    if (state.charge < 5) cancelAddedSounds('charge5');
+  }
   state.motion = state.rotationEffect = state.impact = null;
   canvas.focus({preventScroll:true});
   update();
@@ -1967,8 +2083,15 @@ function playPowerHits(now) {
   }
   if (distance === undefined || record.muted) return;
   if (audio?.state !== 'running') {
-    if (!flash.clipPlayed) playClip('clear');
+    if (!flash.line && !flash.clipPlayed) playClip('clear');
     flash.clipPlayed = true;
+    return;
+  }
+  if (flash.line) {
+    if (firstHit) sound([262,392,523,784]);
+    const time = audio.currentTime;
+    clearTone(time,330,85,.32,.11,'triangle');
+    clearTone(time,1490,590,.08,.09);
     return;
   }
   if (firstHit) playAddedSound(state.power.cross ? 'cross' : 'vertical');
@@ -1982,7 +2105,7 @@ function advancePower(now) {
   if (power.phase === 'hit') {
     const {x,y} = power.target;
     const tiles = state.board.flatMap((row,cy) => row.flatMap((type,cx) =>
-      type && (cx === x || (power.cross && cy === y)) ? [{x:cx,y:cy,type}] : []));
+      type && (power.line ? cy === y : cx === x || (power.cross && cy === y)) ? [{x:cx,y:cy,type}] : []));
     const still = reducedMotion.matches;
     const hitDistances = new Set([0]);
     for (const tile of tiles) {
@@ -1992,21 +2115,43 @@ function advancePower(now) {
     }
     const distances = [...hitDistances].sort((a,b) => a-b);
     const lastHit = distances.at(-1)*powerHitIntervalMs;
-    const board = state.board.map(row => row.map((type,cx) => cx === x ? null : type));
-    const gravity = power.cross ? compressColumns(board,[y]) : null;
-    state.board = gravity ? gravity.board : board;
+    const board = state.board;
+    let gravity;
+    if (power.line) {
+      gravity = {
+        board:collapseRows(board,[y]),
+        tiles:board.flatMap((row,cy) => cy === y ? [] : row.flatMap((type,cx) =>
+          type ? [{x:cx,y:cy,toY:cy < y ? cy+1 : cy,type}] : []))
+      };
+    } else {
+      state.board = board.map(row => row.map((type,cx) => cx === x ? null : type));
+      if (power.cross) gravity = compressColumns(state.board,[y]);
+    }
+    if (gravity) state.board = gravity.board;
     power.keepLock &&= valid(state.active) && grounded();
     const hitStop = still ? 0 : powerHitStopMs;
     const start = now+hitStop;
     state.powerEffect = state.flash = {
-      tiles,start,hitStop,target:power.target,cross:power.cross,gravity:gravity?.tiles,still,distances,lastHit,nextHit:0
+      tiles,start,hitStop,target:power.target,cross:power.cross,line:power.line,gravity:gravity?.tiles,still,distances,lastHit,nextHit:0
     };
+    const hiddenStar = tiles.find(tile => tile.type === 'rubbleStar');
+    if (hiddenStar) queueLineItem(hiddenStar,start+hiddenStar.hitAt);
+    if (power.line) {
+      const previousLevel = state.level;
+      scoreRows(1);
+      if (state.level > previousLevel) {
+        showLevelUp();
+        if (state.lines < finishLines) planAttacks(attackLevel(state.level));
+      }
+      remember();
+    }
     state.target = null;
     power.phase = 'settle';
     power.until = start+lastHit+(power.cross && still ? 0 : powerSettle);
     if (!still) shakeBoard(false,true);
     playPowerHits(now);
-    updateDanger();
+    if (power.line || hiddenStar) update();
+    else updateDanger();
     return;
   }
   const board = state.board;
@@ -2032,12 +2177,18 @@ function advancePower(now) {
   state.power = null;
   if (state.lines >= finishLines) {
     state.active = null;
-    finish(true);
+    if (state.chargeFlights.some(flight => flight.line)) {
+      state.mode = 'finishing';
+      state.nextPieceAt = now;
+      update();
+    } else finish(true);
     return;
   }
   const piece = state.active;
   if (piece && !valid(piece)) {
     const top = -Math.min(...piece.cells.map(([,y]) => y));
+    piece.y++;
+    if (!valid(piece)) piece.y--;
     while (piece.y > top && !valid(piece)) piece.y--;
     if (!valid(piece)) {
       state.active = null;
@@ -2056,8 +2207,7 @@ function advancePower(now) {
 }
 get('primary').onclick = () => {
   if (state.mode === 'ended') {
-    if (testMode) get('test-start').click();
-    else start(false,1,state.difficulty);
+    start(false,state.difficulty);
   }
   else {
     get('panel').hidden = true;
@@ -2128,7 +2278,7 @@ canvas.onpointerup = event => {
     const x = Math.floor((event.clientX-rect.left)*width/rect.width);
     const y = Math.floor((event.clientY-rect.top)*height/rect.height);
     if (x<0 || x>=width || y<0 || y>=height) return;
-    if (state.target?.tapped && state.target.x === x && state.target.y === y) activatePower();
+    if (state.target?.tapped && state.target.y === y && (state.cost === linePower || state.target.x === x)) activatePower();
     else state.target = {x,y,tapped:true};
     return;
   }
@@ -2143,6 +2293,19 @@ canvas.onpointerup = event => {
 canvas.onpointercancel = canvas.onlostpointercapture = () => { pointer = null; };
 document.addEventListener('keydown', event => {
   if (shell.hidden) return;
+  if (!guide.hidden) {
+    const {key} = event;
+    if (key === 'Escape') closeGuide();
+    else if (key === 'Tab') get(event.target === get('guide-next') ? 'guide-skip' : 'guide-next').focus();
+    else if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','Enter'].includes(key)) {
+      if (!event.repeat) {
+        if (key === 'Enter' && event.target === get('guide-skip')) closeGuide();
+        else showGuideStep(guideIndex+(['ArrowLeft','ArrowUp'].includes(key) ? -1 : 1));
+      }
+    } else return;
+    event.preventDefault();
+    return;
+  }
   if (event.target.closest?.('select,input,textarea')) return;
   if (!state) {
     const {key} = event;
@@ -2160,14 +2323,15 @@ document.addEventListener('keydown', event => {
   }
   if (event.key === 'Escape') {
     event.preventDefault();
+    if (event.repeat) return;
     if (state.mode === 'aim') closeAim();
     else if (state.mode === 'paused') get('primary').click();
     else pause();
     return;
   }
   const key = event.key.toLowerCase();
-  if (['m','n'].includes(key)) {
-    if (!event.repeat) aim(key === 'n' ? 5 : 3);
+  if (['m','b','n'].includes(key)) {
+    if (!event.repeat) aim(key === 'b' ? linePower : key === 'n' ? 5 : 3);
     return;
   }
   if (state.mode === 'aim' && event.target === canvas) {
@@ -2199,41 +2363,12 @@ document.addEventListener('keydown', event => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !shell.hidden) pause(); });
 window.moonlightArcade.register('blocks',{start:() => {
-  if (testMode) { get('test-start').click(); return; }
   if (record.learned) { showDifficultyPicker(); return; }
   start(true);
   state.mode = 'intro';
   pointer = null;
   get('lesson').hidden = true;
-  get('intro').hidden = false;
-  get('practice').focus();
   update();
+  openGuide();
 }});
-if (testMode) {
-  const picker = get('test-level');
-  const difficultyPicker = get('test-difficulty');
-  difficultyPicker.value = record.difficulty;
-  fallTimes.forEach((_,index) => {
-    const option = document.createElement('option');
-    option.value = index+1;
-    picker.append(option);
-  });
-  const updateTestIntervals = () => {
-    for (const option of picker.options) {
-      const level = Number(option.value);
-      option.textContent = level+'단계 · '+(fallInterval(level,difficultyPicker.value)/1000)+'초';
-    }
-  };
-  difficultyPicker.onchange = updateTestIntervals;
-  updateTestIntervals();
-  picker.value = fallTimes.length;
-  shell.classList.add('sb-testing');
-  audioNeedsTap = true;
-  get('test-tools').hidden = false;
-  get('test-start').onclick = () => {
-    selectDifficulty(difficultyPicker.value);
-    start(false,Number(picker.value));
-  };
-  start(false,Number(picker.value));
-}
 })();

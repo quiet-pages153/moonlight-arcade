@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script src="js/version.js?v=1.54"></script>
+<script src="js/version.js?v=1.55"></script>
 <script>
 (function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
 if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
@@ -75,6 +75,27 @@ radial-gradient(circle at 96% 57%,#ffe6a7 0 1px,transparent 2px)}
 .homeFrame{flex:none;width:min(440px,calc(100% - max(16px,7vw,env(safe-area-inset-left)) - max(16px,7vw,env(safe-area-inset-right))));
 margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)}
 .homeHero{position:relative;margin-inline:auto;width:min(100%,59dvh)}
+#home-guide-open{position:absolute;z-index:1;top:4px;right:0;min-height:40px;padding:0 10px;background:#392057;color:#ffe4a2;font-size:14px;font-weight:800}
+html:has(#home-guide[open]){overflow:hidden;overscroll-behavior:none}
+#home-guide{width:min(540px,calc(100% - 24px));max-width:none;max-height:none;padding:0;overflow:hidden;
+border:2px solid #a578d2;border-radius:16px;background:#25143e;color:#fff5ff;text-align:left}
+#home-guide::backdrop{background:#100820db}
+.homeGuideLayout{display:flex;flex-direction:column;max-height:min(640px,calc(var(--app-h,100dvh) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+.homeGuideHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#362051}
+.homeGuideHeading h2{margin:0;color:#ffe4a2;font-size:20px}
+.homeGuideHeading button,.homeGuideTabs button{min-height:40px;padding:5px 9px;font-size:14px;font-weight:800}
+.homeGuideTabs{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;background:#362051}
+.homeGuideTabs button{flex:1 0 auto;background:#563775;color:#fff5ff}
+.homeGuideTabs button[aria-selected=true]{background:#ffe19a;color:#291537;border-color:#ffe19a}
+#home-guide [role=tabpanel]{min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;scrollbar-color:#ad83cf #25143e}
+#home-guide [role=tabpanel]:focus-visible{outline:2px solid #ffe4a2;outline-offset:-3px}
+.homeGuideSection{padding:9px 11px;border-radius:9px;background:#392354;font-size:16px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.homeGuideSection+.homeGuideSection{margin-top:8px}
+.homeGuideSection h3{margin:0;color:#ffe4a2;font-size:16px}
+.homeGuideSection ul{margin:4px 0 0;padding-inline-start:1.15em}
+.homeGuideSection li+li{margin-top:4px}
+.homeGuideSection kbd{display:inline-block;padding:0 5px;border-radius:4px;background:#160b29;color:#fff0bf;
+box-shadow:0 2px #a37bc6;font:800 14px/1.4 system-ui,sans-serif;white-space:nowrap}
 .visuallyHidden{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .signArt{display:block;width:100%;height:auto;filter:brightness(.78) saturate(.78)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(72px,16dvh,152px);gap:8px;margin-block:4px}
@@ -179,10 +200,6 @@ background:#211039;box-shadow:inset 0 0 0 1px #58347d;color:#fff3df}
 #sb-next{display:grid;grid-template-rows:repeat(2,8.1cqw);place-items:center;gap:.8cqw}
 .sb-mini{display:grid;grid-auto-columns:2.65cqw;grid-auto-rows:2.65cqw}
 .sb-mini img{display:block;width:100%;height:100%}
-#sb-test-tools{display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;color:#fff1cd;background:#372450;border:1px solid #906aba;border-radius:8px;padding:4px}
-#sb-test-level,#sb-test-difficulty{font:inherit;color:inherit;background:#281c43;padding:5px;border-radius:6px}
-#sb-game:has(#sb-difficulty-picker:not([hidden])) #sb-test-tools{display:none}
-#sb-game #sb-test-start{padding-inline:9px;font-size:12px}
 .sb-records{display:grid;grid-template-columns:1fr 1fr;align-content:center;row-gap:.9cqw;padding-inline:1.5cqw;
 white-space:nowrap;font-size:max(11px,3.1cqw);font-variant-numeric:tabular-nums}
 .sb-records span{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -191,7 +208,7 @@ white-space:nowrap;font-size:max(11px,3.1cqw);font-variant-numeric:tabular-nums}
 .sb-records b{color:#ffe287}
 #sb-game #sb-audio-enable{position:absolute;z-index:2;top:3%;left:50%;translate:-50% 0;min-height:36px;
 padding-inline:14px;font-size:13px;border-color:#bb91e7;white-space:nowrap}
-#sb-reset-wins,#sb-open-test,#sb-change-difficulty{width:100%;margin-top:5px}
+#sb-reset-wins,#sb-guide-open,#sb-change-difficulty{width:100%;margin-top:5px}
 #sb-difficulty-label{color:#ffe287;font-size:max(10px,2.8cqw);font-weight:900}
 #sb-difficulty-picker{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:12px;overflow:auto;background:#100a20ed}
 #sb-difficulty-picker .panel{display:grid;gap:8px;padding:14px 12px}
@@ -221,11 +238,14 @@ font-size:max(11px,5.25cqw);color:#522375;-webkit-text-stroke:.25cqw #efc369}
 #sb-stars .ready{color:#ffe184;text-shadow:0 0 5px #e4a62b}
 #sb-stars .sb-spark{animation:sb-slot .28s ease-out}
 #sb-powers{width:100%;display:grid;justify-items:center;gap:1.5cqw}
-#sb-game #sb-powers button{width:100%;min-width:0;height:auto;min-height:14.5cqw;display:grid;justify-items:center;align-content:center;gap:.45cqw;
+#sb-game #sb-powers button{width:100%;min-width:0;height:auto;min-height:12.5cqw;display:grid;justify-items:center;align-content:center;gap:.45cqw;
 padding:.75cqw 0;font-size:max(11px,2.8cqw);line-height:1;white-space:nowrap;color:#fff0bc;border:.6cqw solid #66b4e9;
 border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 #sb-game #sb-powers #sb-cross{border-color:#dc77c6;background:#3b1744;box-shadow:inset 0 0 0 1px #7f3d98}
-#sb-powers img{display:block;width:8cqw;height:auto}
+#sb-powers img{display:block;width:6cqw;height:auto}
+#sb-game #sb-powers #sb-line{border-color:#e9bc69;background:#45301e}
+#sb-game #sb-powers #sb-line:not(:disabled){animation:sb-line-ready 1.8s ease-in-out infinite}
+@keyframes sb-line-ready{50%{border-color:#fff3be;box-shadow:inset 0 0 8px #f3b63b,0 0 6px #e9b146}}
 #sb-powers button span{display:block;text-align:center}
 #sb-game #sb-powers button:disabled{opacity:.86}
 #sb-game #sb-powers button:disabled img{filter:saturate(.7) brightness(.84)}
@@ -236,7 +256,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 #sb-board.sb-full{box-shadow:0 0 12px 3px #ffd671b5}
 #sb-board.sb-shake{animation:sb-shake .12s linear}
 #sb-board.sb-shake-big{animation:sb-shake-big .18s ease-out}
-#sb-game:has(#sb-panel:not([hidden])) #sb-board{animation-play-state:paused}
+#sb-game:has(#sb-panel:not([hidden]),#sb-guide:not([hidden])) #sb-board{animation-play-state:paused}
 #sb-board.sb-shake-small{--sb-shake-offset:1.5px}
 #sb-field::after{content:"";position:absolute;inset:0;pointer-events:none}
 #sb-field.sb-danger::after{background:linear-gradient(#ef609f 0 5px,#9a397b84 6px,transparent 24px);animation:sb-danger 2.4s ease-in-out infinite}
@@ -248,7 +268,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 @keyframes sb-shake{25%{transform:translateX(var(--sb-shake-offset,3px))}65%{transform:translateX(calc(-1 * var(--sb-shake-offset,3px)))}}
 @keyframes sb-shake-big{18%{transform:translate(5px,-2px)}38%{transform:translate(-5px,2px)}58%{transform:translate(3px,-1px)}78%{transform:translate(-2px,1px)}}
 @media(prefers-reduced-motion:reduce){
-  #sb-game #sb-powers button:not(:disabled),#sb-field.sb-danger::after,#sb-board.sb-shake,#sb-board.sb-shake-big{animation:none}
+  #sb-game #sb-powers #sb-line:not(:disabled),#sb-game #sb-powers button:not(:disabled),#sb-field.sb-danger::after,#sb-board.sb-shake,#sb-board.sb-shake-big{animation:none}
   .sb-flight{display:none}
 }
 #sb-panel #sb-mute{margin-top:6px;width:100%}
@@ -266,6 +286,17 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 #sb-panel-message{white-space:pre-line}
 #sb-primary,#sb-secondary,#sb-music{width:100%;margin-top:5px}
 #sb-intro{position:absolute;inset:0;z-index:5;display:grid;place-items:start center;padding:clamp(100px,25dvh,210px) 14px 8px;background:#100b2455}
+#sb-guide{position:absolute;inset:0;z-index:6;display:grid;justify-items:center;align-items:start;padding:8px;overflow:hidden}
+#sb-guide-shade{position:absolute;inset:0;background:#080412df;pointer-events:none}
+#sb-guide[data-bottom="true"]{align-items:end}
+#sb-guide-card{position:relative;width:min(100%,340px);max-height:100%;overflow:auto;padding:10px 12px;border:2px solid #ffda87;border-radius:12px;background:#28173f;color:#fff;font-size:14px;line-height:1.35;box-shadow:0 4px 16px #080412}
+#sb-guide-title{margin:0;color:#ffe49e;font-size:18px}
+#sb-guide-text{margin:6px 0 9px;color:#fff;font-size:14px}
+#sb-guide-card div{display:flex;justify-content:space-between;gap:8px}
+#sb-game #sb-guide-next{background:#ffe094;color:#241639;padding-inline:12px}
+#sb-game #sb-guide-skip{color:#fff;padding-inline:10px}
+#sb-field:has(#sb-guide-warning:not([hidden])) #sb-attack{visibility:hidden}
+#sb-guide-warning{position:absolute;bottom:5px;left:50%;translate:-50% 0;padding:2px 6px;border-radius:4px;background:#8d285e;color:#fff4ae;font-size:clamp(11px,3.5cqw,13px);font-weight:800;white-space:nowrap;pointer-events:none}
 #sb-intro .panel{max-width:265px;padding:10px;background:#2a1a42ed}
 #sb-intro p{font-size:.83rem;margin:8px 0}
 #sb-intro button{min-height:44px;margin:2px}
@@ -321,6 +352,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <h1 class="visuallyHidden">달빛 오락실</h1>
 <div class="homeHero">
 <img class="signArt" src="assets/home/v2-sky-sign.jpg" width="1080" height="608" alt="" draggable="false">
+<button type="button" id="home-guide-open" aria-haspopup="dialog" aria-controls="home-guide">게임 설명</button>
 <div class="twinkles" aria-hidden="true">
 <i style="--x:12%;--y:15%;--delay:-.7s"></i><i style="--x:36%;--y:12%;--delay:-2.8s"></i>
 <i style="--x:62%;--y:15%;--delay:-1.9s"></i><i style="--x:93%;--y:19%;--delay:-3.8s"></i>
@@ -346,6 +378,15 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </div>
 <ul id="collection" hidden></ul>
 </div>
+<dialog id="home-guide" aria-labelledby="home-guide-title">
+  <div class="homeGuideLayout">
+    <div class="homeGuideHeading">
+      <h2 id="home-guide-title">게임 설명</h2>
+      <button type="button" id="home-guide-close" autofocus>닫기</button>
+    </div>
+    <div class="homeGuideTabs" role="tablist" aria-label="게임 선택"></div>
+  </div>
+</dialog>
 <div class="homeEntrance" aria-hidden="true">
   <span style="--x:8%;--y:23%;--size:2px"></span><span style="--x:17%;--y:8%;--size:1px"></span>
   <span style="--x:26%;--y:29%;--size:1px"></span><span style="--x:38%;--y:14%;--size:2px"></span>
@@ -413,11 +454,6 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </feComponentTransfer>
 </filter>
 </svg>
-<div id="sb-test-tools" hidden>
-<label for="sb-test-level">단계 테스트</label><select id="sb-test-level"></select>
-<select id="sb-test-difficulty" aria-label="테스트 난이도"><option value="easy">쉬움</option><option value="normal">보통</option><option value="hard">어려움</option></select>
-<button id="sb-test-start">선택 단계 시작</button>
-</div>
 <div class="sb-stage"><div class="sb-scene">
 <div class="sb-top">
 <img class="sb-marquee" src="assets/blocks/marquee.png" width="887" height="244" alt="">
@@ -430,11 +466,11 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 </div>
 <div class="sb-cabinet">
 <div class="sb-pillar" aria-hidden="true"><img src="assets/blocks/stars-left.png" alt=""><span class="sb-flag">★</span></div>
-<div class="sb-frame"><div id="sb-field" class="sb-field"><canvas id="sb-board" width="320" height="576" tabindex="0" aria-label="별빛 블록 플레이판"></canvas><button id="sb-audio-enable" hidden>소리 켜기</button><div id="sb-notice" role="status" hidden></div><div id="sb-attack" hidden></div></div></div>
+<div class="sb-frame"><div id="sb-field" class="sb-field"><canvas id="sb-board" width="320" height="576" tabindex="0" aria-label="별빛 블록 플레이판"></canvas><button id="sb-audio-enable" hidden>소리 켜기</button><div id="sb-notice" role="status" hidden></div><div id="sb-attack" hidden></div><div id="sb-guide-warning" hidden>예시 · 1블록 뒤 +1줄</div></div></div>
 <div id="sb-gauge">
 <span class="sb-preview"><span class="sb-label">다음</span><span id="sb-next"></span></span>
 <b id="sb-stars" role="img" aria-label="별빛 0/5"><span aria-hidden="true">★</span><span aria-hidden="true">★</span><span aria-hidden="true">★</span><span aria-hidden="true">★</span><span aria-hidden="true">★</span></b>
-<div id="sb-powers" role="group" aria-label="별빛 사용"><button id="sb-meteor" aria-label="세로★3" aria-pressed="false" disabled><img src="assets/blocks/sky.png" alt=""><span>세로<br>★3</span></button><button id="sb-cross" aria-label="십자★5" aria-pressed="false" disabled><img src="assets/blocks/gold.png" alt=""><span>십자<br>★5</span></button></div>
+<div id="sb-powers" role="group" aria-label="별빛 사용"><button id="sb-meteor" aria-label="세로★3" aria-pressed="false" disabled><img src="assets/blocks/sky.png" alt=""><span>세로<br>★3</span></button><button id="sb-line" aria-label="가로 ×0" aria-pressed="false" disabled><img src="assets/blocks/peach.png" alt=""><span>가로<br><b id="sb-line-count">×0</b></span></button><button id="sb-cross" aria-label="십자★5" aria-pressed="false" disabled><img src="assets/blocks/gold.png" alt=""><span>십자<br>★5</span></button></div>
 </div>
 </div>
 <div id="sb-lesson-slot"><div id="sb-lesson" hidden><span id="sb-lesson-text"></span><button id="sb-skip">건너뛰기</button></div></div>
@@ -445,6 +481,10 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <span>최고점 <b id="sb-best-score">0</b></span>
 </div>
 </div></div>
+<div id="sb-guide" hidden role="dialog" aria-modal="true" aria-labelledby="sb-guide-title" aria-describedby="sb-guide-text">
+<div id="sb-guide-shade"></div>
+<div id="sb-guide-card"><h2 id="sb-guide-title"></h2><p id="sb-guide-text"></p><div><button id="sb-guide-skip">건너뛰기</button><button id="sb-guide-next">다음</button></div></div>
+</div>
 <div id="sb-intro" hidden role="dialog" aria-modal="true" aria-labelledby="sb-intro-title"><div class="panel"><h2 id="sb-intro-title">별빛 블록</h2><p>좌우로 밀어 이동, 탭해서 회전. 아래로 짧게 밀면 두 칸, 길게 쓸면 즉시 낙하해요.</p><button id="sb-practice">연습하기</button><button id="sb-intro-skip">바로 시작</button></div></div>
 <div id="sb-difficulty-picker" hidden role="dialog" aria-modal="true" aria-labelledby="sb-difficulty-title">
 <div class="panel">
@@ -455,7 +495,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <button id="sb-difficulty-back" type="button">오락실</button>
 </div>
 </div>
-<div id="sb-panel" hidden role="dialog" aria-modal="true" aria-labelledby="sb-panel-title"><div class="panel"><h2 id="sb-panel-title"></h2><p id="sb-panel-message"></p><button id="sb-primary"></button><button id="sb-secondary"></button><button id="sb-change-difficulty" hidden>난이도 바꾸기</button><button id="sb-mute" aria-label="효과음" aria-pressed="true">♪ 켬</button><button id="sb-music" aria-pressed="true">배경음악 켬</button><button id="sb-reset-wins" hidden>누적 완주 초기화</button><button id="sb-open-test" hidden>단계 테스트</button></div></div>
+<div id="sb-panel" hidden role="dialog" aria-modal="true" aria-labelledby="sb-panel-title"><div class="panel"><h2 id="sb-panel-title"></h2><p id="sb-panel-message"></p><button id="sb-primary"></button><button id="sb-secondary"></button><button id="sb-change-difficulty" hidden>난이도 바꾸기</button><button id="sb-mute" aria-label="효과음" aria-pressed="true">♪ 켬</button><button id="sb-music" aria-pressed="true">배경음악 켬</button><button id="sb-reset-wins" hidden>누적 완주 초기화</button><button id="sb-guide-open" hidden>화면 설명</button></div></div>
 </section>
 <dialog id="installGuide" aria-labelledby="installTitle">
 <img src="assets/icons/icon-192.png" alt="" width="72" height="72">
@@ -475,9 +515,10 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="soundButtons"><button id="soundMute" type="button">음소거</button><button id="vibrationToggle" aria-pressed="true" type="button">진동 켬</button><button id="soundDone" type="button">닫기</button></div>
 </dialog>
 </main>
-<script src="js/arcade-home.js?v=1.54"></script>
-<script src="js/firework-bank.js?v=1.54"></script>
-<script src="js/moon-rabbit.js?v=1.54"></script>
-<script src="js/starlight-blocks.js?v=1.54"></script>
-<script src="js/install-popup.js?v=1.54"></script>
+<script src="js/arcade-home.js?v=1.55"></script>
+<script src="js/game-guides.js?v=1.55"></script>
+<script src="js/firework-bank.js?v=1.55"></script>
+<script src="js/moon-rabbit.js?v=1.55"></script>
+<script src="js/starlight-blocks.js?v=1.55"></script>
+<script src="js/install-popup.js?v=1.55"></script>
 </html>
