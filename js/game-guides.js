@@ -34,7 +34,8 @@ window.moonlightGameGuides = [
     sections: [
       {title: '목표', items: [
         {img: "assets/home/guide-block.png", text: '빈칸 없이 가로줄을 채우면 줄이 지워져요.'},
-        '6줄마다 단계가 오르고, 60줄을 지우면 완주예요.'
+        '6줄마다 단계가 오르고, 60줄을 지우면 완주예요.',
+        {img: "assets/home/guide-next.png", text: '오른쪽 위 ‘다음’에서 이어서 나올 블록 2개를 미리 볼 수 있어요.'}
       ]},
       {title: '조작', items: [
         '폰에서는 좌우로 밀어 이동하고, 탭해서 돌려요.',
@@ -95,7 +96,7 @@ window.moonlightGameGuides = [
           const icon = document.createElement('img');
           icon.src = item.img;
           icon.alt = '';
-          icon.width = icon.height = 36;
+          icon.width = 36;
           entry.className = 'hasIcon';
           entry.append(icon, line);
         } else entry.append(line);
