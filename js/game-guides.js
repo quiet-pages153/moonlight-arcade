@@ -1,23 +1,25 @@
 // 게임을 추가할 때 아래 배열에 고유한 id, name, sections를 가진 항목 하나를 넣으세요.
 // sections에 제목과 짧은 문장 목록을 넣고, 키 이름은 [Esc]처럼 감싸면 키 배지로 표시돼요.
+// 그림을 붙이려면 문장 대신 {img: 큰따옴표 안의 그림 경로(assets/home/guide-이름.png), text: 문장} 모양으로 쓰세요.
 window.moonlightGameGuides = [
   {
     id: 'shooting',
     name: '달토끼 슈팅',
     sections: [
       {title: '목표', items: [
-        '5개 구역을 지나며 수정을 깨서 동료 토끼를 구출해요.',
-        '마지막에 최종 보스를 쓰러뜨리면 완주예요.'
+        {img: "assets/home/guide-friend.png", text: '5개 구역을 지나며 수정을 깨서 동료 토끼를 구출해요.'},
+        {img: "assets/home/guide-boss.png", text: '마지막에 최종 보스를 쓰러뜨리면 완주예요.'}
       ]},
       {title: '조작', items: [
-        '폰에서는 화면을 드래그해 움직여요. 총알은 자동으로 나가요.',
+        {img: "assets/home/guide-rabbit.png", text: '폰에서는 화면을 드래그해 움직여요. 총알은 자동으로 나가요.'},
         'PC 이동은 [방향키] 또는 [W][A][S][D]를 써요.',
         '폭탄은 화면의 폭탄 버튼이나 [Space] [Z] [X] [B]로 써요.',
         '[Esc]로 일시정지해요.'
       ]},
       {title: '아이템과 폭탄', items: [
-        '별을 먹으면 무기가 강해지고, 보호막을 먹으면 잠깐 공격을 막아요.',
-        '폭탄은 적에게 피해를 주고 적 탄을 지워요.',
+        {img: "assets/home/guide-star.png", text: '+1 구슬을 먹으면 무기가 강해져요.'},
+        {img: "assets/home/guide-shield.png", text: '보호막을 먹으면 잠깐 공격을 막아요.'},
+        {img: "assets/home/guide-bomb.png", text: '폭탄은 적에게 피해를 주고 적 탄을 지워요.'},
         '폭탄 1개로 시작해요. 구출 선물로 떨어진 폭탄을 먹으면 최대 3개까지 모을 수 있어요.'
       ]},
       {title: '난이도', items: [
@@ -31,7 +33,7 @@ window.moonlightGameGuides = [
     name: '별빛 블록',
     sections: [
       {title: '목표', items: [
-        '빈칸 없이 가로줄을 채우면 줄이 지워져요.',
+        {img: "assets/home/guide-block.png", text: '빈칸 없이 가로줄을 채우면 줄이 지워져요.'},
         '6줄마다 단계가 오르고, 60줄을 지우면 완주예요.'
       ]},
       {title: '조작', items: [
@@ -43,11 +45,12 @@ window.moonlightGameGuides = [
       ]},
       {title: '별빛 기술', items: [
         '한 번에 여러 줄을 지우거나 연속으로 줄을 지우면 별빛이 모여요.',
-        '세로 삭제는 ★3 ([M]), 십자 삭제는 ★5 ([N])를 써요.'
+        {img: "assets/home/guide-vertical.png", text: '세로 삭제는 별빛 ★3을 써요 ([M]).'},
+        {img: "assets/home/guide-cross.png", text: '십자 삭제는 별빛 ★5를 써요 ([N]).'}
       ]},
       {title: '가로 삭제', items: [
-        '별먼지 바닥 속 금빛 숨은 별을 지우면 가로 삭제 1개를 얻어요. 최대 1개까지 보관해요.',
-        '가로 삭제 버튼이나 [B]로 조준해요. 같은 줄을 다시 누르거나 [Enter]로 지워요.'
+        {img: "assets/home/guide-hidden-star.png", text: '별먼지 바닥 속 금빛 숨은 별을 지우면 가로 삭제 1개를 얻어요. 최대 1개까지 보관해요.'},
+        {img: "assets/home/guide-line.png", text: '가로 삭제 버튼이나 [B]로 조준해요. 같은 줄을 다시 누르거나 [Enter]로 지워요.'}
       ]},
       {title: '난이도와 별먼지 바닥', items: [
         '쉬움·보통·어려움이 있어요. 보통과 어려움은 블록이 더 빨리 떨어져요.',
@@ -86,13 +89,23 @@ window.moonlightGameGuides = [
       title.textContent = section.title;
       for (const item of section.items) {
         const entry = document.createElement('li');
-        item.split(/\[([^\]]+)\]/).forEach((part, index) => {
+        const text = typeof item === 'string' ? item : item.text;
+        const line = document.createElement('span');
+        if (item.img) {
+          const icon = document.createElement('img');
+          icon.src = item.img;
+          icon.alt = '';
+          icon.width = icon.height = 36;
+          entry.className = 'hasIcon';
+          entry.append(icon, line);
+        } else entry.append(line);
+        text.split(/\[([^\]]+)\]/).forEach((part, index) => {
           if (index % 2 === 0) {
-            entry.append(part);
+            line.append(part);
           } else {
             const key = document.createElement('kbd');
             key.textContent = part;
-            entry.append(key);
+            line.append(key);
           }
         });
         list.append(entry);

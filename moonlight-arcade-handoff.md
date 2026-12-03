@@ -274,3 +274,4 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 단계 테스트 삭제: testMode·#sb-test-tools·block-level-test.html(파일·빌드) 삭제. 시험은 review/블록시험훅.html(깃 제외, state를 window.__sb()로 엿봄).
 - 홈 '게임 설명' 버튼(#home-guide-open)과 창: 내용은 js/game-guides.js의 window.moonlightGameGuides 배열. 새 게임은 한 묶음 추가. 슈팅이 바뀌면 그 묶음도 고칠 것.
 - 검수: 코덱스 반박 검토 3건 수정(빈 줄 발동, 가로 삭제 뒤 활성 블록 겹침 패배, Esc 반복으로 일시정지 풀림). 브라우저 384x854·320x568에서 숨은 별→획득→가로 폭발(점수·줄 수 반영) 확인. 소리·손맛은 폰 확인 필요.
+- 1.56 (2026-12-03): 홈 게임 설명 줄 12곳에 작은 그림(assets/home/guide-*.png, 96px→36px 표시). 그림은 review/설명그림만들기.html이 moon-rabbit.js의 paintItem 등을 그대로 실행해 만들고 scratch의 Playwright로 저장. 항목은 {img:"assets/home/guide-x.png", text:'...'} (오프라인판에 들어가려면 경로는 큰따옴표). 게임 설명 버튼 30px로 축소.

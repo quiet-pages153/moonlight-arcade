@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script src="js/version.js?v=1.55"></script>
+<script src="js/version.js?v=1.56"></script>
 <script>
 (function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
 if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
@@ -75,7 +75,7 @@ radial-gradient(circle at 96% 57%,#ffe6a7 0 1px,transparent 2px)}
 .homeFrame{flex:none;width:min(440px,calc(100% - max(16px,7vw,env(safe-area-inset-left)) - max(16px,7vw,env(safe-area-inset-right))));
 margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)}
 .homeHero{position:relative;margin-inline:auto;width:min(100%,59dvh)}
-#home-guide-open{position:absolute;z-index:1;top:4px;right:0;min-height:40px;padding:0 10px;background:#392057;color:#ffe4a2;font-size:14px;font-weight:800}
+#home-guide-open{position:absolute;z-index:1;top:4px;right:0;min-height:30px;height:30px;padding:0 9px;border-radius:15px;line-height:1;background:#392057;color:#ffe4a2;font-size:13px;font-weight:800}
 html:has(#home-guide[open]){overflow:hidden;overscroll-behavior:none}
 #home-guide{width:min(540px,calc(100% - 24px));max-width:none;max-height:none;padding:0;overflow:hidden;
 border:2px solid #a578d2;border-radius:16px;background:#25143e;color:#fff5ff;text-align:left}
@@ -94,6 +94,8 @@ border:2px solid #a578d2;border-radius:16px;background:#25143e;color:#fff5ff;tex
 .homeGuideSection h3{margin:0;color:#ffe4a2;font-size:16px}
 .homeGuideSection ul{margin:4px 0 0;padding-inline-start:1.15em}
 .homeGuideSection li+li{margin-top:4px}
+.homeGuideSection li.hasIcon{list-style:none;display:flex;align-items:center;gap:8px;margin-inline-start:-1.15em}
+.homeGuideSection li.hasIcon img{flex:none;width:36px;height:36px}
 .homeGuideSection kbd{display:inline-block;padding:0 5px;border-radius:4px;background:#160b29;color:#fff0bf;
 box-shadow:0 2px #a37bc6;font:800 14px/1.4 system-ui,sans-serif;white-space:nowrap}
 .visuallyHidden{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
@@ -515,10 +517,10 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="soundButtons"><button id="soundMute" type="button">음소거</button><button id="vibrationToggle" aria-pressed="true" type="button">진동 켬</button><button id="soundDone" type="button">닫기</button></div>
 </dialog>
 </main>
-<script src="js/arcade-home.js?v=1.55"></script>
-<script src="js/game-guides.js?v=1.55"></script>
-<script src="js/firework-bank.js?v=1.55"></script>
-<script src="js/moon-rabbit.js?v=1.55"></script>
-<script src="js/starlight-blocks.js?v=1.55"></script>
-<script src="js/install-popup.js?v=1.55"></script>
+<script src="js/arcade-home.js?v=1.56"></script>
+<script src="js/game-guides.js?v=1.56"></script>
+<script src="js/firework-bank.js?v=1.56"></script>
+<script src="js/moon-rabbit.js?v=1.56"></script>
+<script src="js/starlight-blocks.js?v=1.56"></script>
+<script src="js/install-popup.js?v=1.56"></script>
 </html>
