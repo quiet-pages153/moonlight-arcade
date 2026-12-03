@@ -276,3 +276,8 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 검수: 코덱스 반박 검토 3건 수정(빈 줄 발동, 가로 삭제 뒤 활성 블록 겹침 패배, Esc 반복으로 일시정지 풀림). 브라우저 384x854·320x568에서 숨은 별→획득→가로 폭발(점수·줄 수 반영) 확인. 소리·손맛은 폰 확인 필요.
 - 1.56 (2026-12-03): 홈 게임 설명 줄 12곳에 작은 그림(assets/home/guide-*.png, 96px→36px 표시). 그림은 review/설명그림만들기.html이 moon-rabbit.js의 paintItem 등을 그대로 실행해 만들고 scratch의 Playwright로 저장. 항목은 {img:"assets/home/guide-x.png", text:'...'} (오프라인판에 들어가려면 경로는 큰따옴표). 게임 설명 버튼 30px로 축소.
 - 1.57 (2026-12-03): 블록 설명 그림 guide-vertical/line/cross를 실제 게임 버튼 캡처로, guide-next(다음 블록 칸) 추가. 그림 비율 유지(width 36px, height auto). 캡처 스크립트는 scratch의 Playwright로 review/블록시험훅.html에서 요소 스크린샷.
+
+## 1.58 (2026-12-03) 최종 동료 선택 화면 삭제·보스전 화면 눌림 수정 (사용자 지시, 블록 창에서 전달)
+- 5구역 구출 끝: selectCrew() 대신 바로 stage=rescueStage+1 → wave()·giftBomb()·finalCompanionGift(r)(가운데 위에서 동료 아이템 1개, 천천히). selectCrew/finalSelect 코드는 남아 있지만 호출 안 됨.
+- 원인: #bossHud가 나오면 #field 높이가 줄고 #board(width/height 100%)가 세로로 눌림(비율 .525→.557). fitBoard(): 칸 크기에 맞춰 360x710 비율로 style 크기를 정함(hud()마다 크기 바뀌었을 때만, resize 때도). #field는 flex 가운데 정렬. ResizeObserver는 뒤에 있는 창에서 안 돌아서 안 씀.
+- 확인: 보스 전후 비율 .507 유지, 5구역 구출 → 돌파 1/5 바로 시작·동료 아이템 보임, 오류 0.

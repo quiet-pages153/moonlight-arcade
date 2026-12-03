@@ -1,6 +1,12 @@
 (() => {
 const get = id => document.getElementById(id);
 const board = get('board'), bombButton = get('bomb');
+// 1.58: 보스 체력 줄이 나오면 판이 세로로 눌려 글씨가 납작해짐 → 판 비율(360x710)을 지키며 칸에 맞춤
+let fitKey='';
+function fitBoard(){const field=board.parentElement,w=field.clientWidth,h=field.clientHeight;if(!w||!h)return;
+  const key=w+'x'+h;if(key===fitKey)return;fitKey=key;
+  const k=Math.min(w/board.width,h/board.height);board.style.width=board.width*k+'px';board.style.height=board.height*k+'px';}
+addEventListener('resize',fitBoard);
 const bombCount = bombButton.querySelector('.bombCount');
 const friendshipMeter=document.createElement('div');
 const friendshipFill=document.createElement('span');
@@ -326,6 +332,7 @@ function hud(){
     get('bossFill').style.width=ratio+'%';
     get('bossMeter').setAttribute('aria-valuenow',String(ratio));
   }
+  fitBoard();
   get('hearts').textContent='♥'.repeat(run.hp)+'♡'.repeat(3-run.hp);
   const effects=[];
   if(run.shield>0)effects.push('보호막 '+Math.ceil(run.shield)+'초');
@@ -1971,7 +1978,8 @@ function rescueStep(){
   }
   if(age>=counterDuration+joinDuration){
     recruit();
-    if(r.area===5)selectCrew();
+    // 1.58 (사용자 지시): 최종 동료 선택 화면 없앰 → 바로 다음 단계, 시작할 때 동료 아이템 1개
+    if(r.area===5){resetBombEffects();r.stage=rescueStage+1;wave();giftBomb();finalCompanionGift(r);}
     else{advanceArea();giftBomb();}
   }
 }
@@ -2433,6 +2441,12 @@ function hitSatellite(r,side,damage,color){
     r.bullets=r.bullets.filter(b=>!b.side);
     r.pickup={text:'위성 격파 · 핵 개방 연장',color:'#ffe49a',time:1.25};
   }else playerHitFeedback(side,side.x,side.y,color);
+}
+function finalCompanionGift(r){
+  if(!r.team.length)return;
+  const available=r.team.filter(id=>!r.escorts.includes(id));
+  const pool=available.length?available:r.team;
+  r.drops.push({x:W/2,y:70,type:'companion',id:pool[Math.floor(Math.random()*pool.length)],fall:.75});
 }
 function bossGifts(r,boss){ // 1.49: 보스전 중간 선물 — 체력 2/3에 동료, 1/3에 방패(기존 아이템과 별도)
   if(boss.hp<=0)return;

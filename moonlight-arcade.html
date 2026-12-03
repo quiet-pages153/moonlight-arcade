@@ -4,11 +4,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.57",
+  "version": "1.58",
   "date": "2026-12-03",
   "notes": [
-    "게임 설명의 별빛 블록 그림을 게임 속 세로·가로·십자 버튼 그대로 바꿨어요.",
-    "게임 설명에 \"다음\" 블록 미리보기 설명을 넣었어요."
+    "슈팅: 마지막 동료 선택 화면을 없앴어요. 최종 돌파전이 바로 시작되고, 시작할 때 동료 아이템이 하나 떨어져요.",
+    "슈팅: 보스 체력 줄이 나올 때 화면이 납작하게 눌리던 것을 고쳤어요(글씨·그림 비율 그대로)."
   ]
 };
 </script>
@@ -39,7 +39,7 @@ header button{padding:5px 7px}#hearts{color:#ff9fc6}#score{color:#ffe195;font-va
   #game #bomb:not(:disabled){animation:moonBombGlow 2.4s ease-in-out infinite}
   @keyframes moonBombGlow{50%{box-shadow:inset 0 -4px #c78343,0 0 19px 4px #ffda8070}}
 }
-#field{position:relative;flex:1;min-height:0}
+#field{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 #board{width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
 footer{padding:7px 4px calc(7px + env(safe-area-inset-bottom));text-align:center;color:#e5c6ff;background:#211638;font-size:clamp(10px,3vw,13px)}
 #game footer{display:grid;grid-template-columns:minmax(0,1fr) 68px;align-items:center;gap:12px;padding:10px 10px calc(10px + env(safe-area-inset-bottom)) 4px;font-size:clamp(10px,min(3vw,1.75dvh),13px)}
@@ -889,6 +889,12 @@ window.moonlightBlasts=['///Y/zT/zf4T/7j/7f+Z/k/9Wf2r/eT9PP/3AAsB0P+s/sr8BP20BNw
 (() => {
 const get = id => document.getElementById(id);
 const board = get('board'), bombButton = get('bomb');
+// 1.58: 보스 체력 줄이 나오면 판이 세로로 눌려 글씨가 납작해짐 → 판 비율(360x710)을 지키며 칸에 맞춤
+let fitKey='';
+function fitBoard(){const field=board.parentElement,w=field.clientWidth,h=field.clientHeight;if(!w||!h)return;
+  const key=w+'x'+h;if(key===fitKey)return;fitKey=key;
+  const k=Math.min(w/board.width,h/board.height);board.style.width=board.width*k+'px';board.style.height=board.height*k+'px';}
+addEventListener('resize',fitBoard);
 const bombCount = bombButton.querySelector('.bombCount');
 const friendshipMeter=document.createElement('div');
 const friendshipFill=document.createElement('span');
@@ -1214,6 +1220,7 @@ function hud(){
     get('bossFill').style.width=ratio+'%';
     get('bossMeter').setAttribute('aria-valuenow',String(ratio));
   }
+  fitBoard();
   get('hearts').textContent='♥'.repeat(run.hp)+'♡'.repeat(3-run.hp);
   const effects=[];
   if(run.shield>0)effects.push('보호막 '+Math.ceil(run.shield)+'초');
@@ -2859,7 +2866,8 @@ function rescueStep(){
   }
   if(age>=counterDuration+joinDuration){
     recruit();
-    if(r.area===5)selectCrew();
+    // 1.58 (사용자 지시): 최종 동료 선택 화면 없앰 → 바로 다음 단계, 시작할 때 동료 아이템 1개
+    if(r.area===5){resetBombEffects();r.stage=rescueStage+1;wave();giftBomb();finalCompanionGift(r);}
     else{advanceArea();giftBomb();}
   }
 }
@@ -3321,6 +3329,12 @@ function hitSatellite(r,side,damage,color){
     r.bullets=r.bullets.filter(b=>!b.side);
     r.pickup={text:'위성 격파 · 핵 개방 연장',color:'#ffe49a',time:1.25};
   }else playerHitFeedback(side,side.x,side.y,color);
+}
+function finalCompanionGift(r){
+  if(!r.team.length)return;
+  const available=r.team.filter(id=>!r.escorts.includes(id));
+  const pool=available.length?available:r.team;
+  r.drops.push({x:W/2,y:70,type:'companion',id:pool[Math.floor(Math.random()*pool.length)],fall:.75});
 }
 function bossGifts(r,boss){ // 1.49: 보스전 중간 선물 — 체력 2/3에 동료, 1/3에 방패(기존 아이템과 별도)
   if(boss.hp<=0)return;
