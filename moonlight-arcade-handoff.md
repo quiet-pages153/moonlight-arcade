@@ -281,3 +281,7 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 5구역 구출 끝: selectCrew() 대신 바로 stage=rescueStage+1 → wave()·giftBomb()·finalCompanionGift(r)(가운데 위에서 동료 아이템 1개, 천천히). selectCrew/finalSelect 코드는 남아 있지만 호출 안 됨.
 - 원인: #bossHud가 나오면 #field 높이가 줄고 #board(width/height 100%)가 세로로 눌림(비율 .525→.557). fitBoard(): 칸 크기에 맞춰 360x710 비율로 style 크기를 정함(hud()마다 크기 바뀌었을 때만, resize 때도). #field는 flex 가운데 정렬. ResizeObserver는 뒤에 있는 창에서 안 돌아서 안 씀.
 - 확인: 보스 전후 비율 .507 유지, 5구역 구출 → 돌파 1/5 바로 시작·동료 아이템 보임, 오류 0.
+## 1.59 (2026-12-03) 보스 체력 줄·우정 게이지를 판 위에 겹침 (사용자 선택)
+- 1.58의 fitBoard(비율 맞춰 판 줄이기)는 중간보스 뒤·보스전에 판이 작아지고 양옆 빈 띠가 생겨 사용자 지적 → 삭제.
+- #fieldTop(절대 위치, #field 맨 위)에 우정 게이지와 #bossHud를 넣음. #field 크기가 늘 같아 판이 눌리지도 작아지지도 않음. #bossHud 바탕은 반투명(.86). 보스 등장 띠는 34px 아래로(translate).
+- review/점검.html CSS에도 #fieldTop 추가.

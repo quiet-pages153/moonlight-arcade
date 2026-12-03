@@ -1,12 +1,7 @@
 (() => {
 const get = id => document.getElementById(id);
 const board = get('board'), bombButton = get('bomb');
-// 1.58: 보스 체력 줄이 나오면 판이 세로로 눌려 글씨가 납작해짐 → 판 비율(360x710)을 지키며 칸에 맞춤
-let fitKey='';
-function fitBoard(){const field=board.parentElement,w=field.clientWidth,h=field.clientHeight;if(!w||!h)return;
-  const key=w+'x'+h;if(key===fitKey)return;fitKey=key;
-  const k=Math.min(w/board.width,h/board.height);board.style.width=board.width*k+'px';board.style.height=board.height*k+'px';}
-addEventListener('resize',fitBoard);
+// 1.59 (사용자 선택): 보스 체력 줄·우정 게이지는 판 위에 겹쳐 띄움 → 판 칸 크기가 늘 같아 눌리거나 작아지지 않음
 const bombCount = bombButton.querySelector('.bombCount');
 const friendshipMeter=document.createElement('div');
 const friendshipFill=document.createElement('span');
@@ -14,10 +9,11 @@ friendshipMeter.hidden=true;
 friendshipMeter.setAttribute('role','progressbar');
 friendshipMeter.setAttribute('aria-label','우정 게이지');
 friendshipMeter.setAttribute('aria-valuenow','0');
-Object.assign(friendshipMeter.style,{height:'8px',background:'#38294f',borderRadius:'4px',overflow:'hidden',margin:'0 8px 4px'});
+Object.assign(friendshipMeter.style,{height:'8px',background:'#38294f',borderRadius:'4px',overflow:'hidden',margin:'4px 8px 0'});
 Object.assign(friendshipFill.style,{display:'block',height:'100%',background:'#ffaddb',width:'0%'});
 friendshipMeter.append(friendshipFill);
-get('bossHud').before(friendshipMeter);
+const fieldTop=document.createElement('div');fieldTop.id='fieldTop';
+get('field').prepend(fieldTop);fieldTop.append(friendshipMeter,get('bossHud'));
 const ctx = board.getContext('2d');
 const W = 360, H = 710, startY = 648, minY = 385, maxY = 679;
 const boardCorners = [[6,6],[W-10,6],[6,H-10],[W-10,H-10]];
@@ -332,7 +328,6 @@ function hud(){
     get('bossFill').style.width=ratio+'%';
     get('bossMeter').setAttribute('aria-valuenow',String(ratio));
   }
-  fitBoard();
   get('hearts').textContent='♥'.repeat(run.hp)+'♡'.repeat(3-run.hp);
   const effects=[];
   if(run.shield>0)effects.push('보호막 '+Math.ceil(run.shield)+'초');
@@ -3503,6 +3498,7 @@ function paintCombatNotices(){
     ctx.fillText(notice,W/2,294);
   }
   if(run.bossBanner>0){
+    ctx.save();ctx.translate(0,34); // 1.59: 위에 겹친 보스 체력 줄 아래로
     const mid=run.area===3;
     ctx.beginPath();ctx.roundRect(8,23,W-16,47,12);
     ctx.fillStyle=mid?'#321550':'#4e2476';ctx.fill();
@@ -3515,6 +3511,7 @@ function paintCombatNotices(){
     pixelStar(55,41,2);pixelStar(W-44,46,4);pixelStar(W-32,40,2);
     ctx.font='bold 23px system-ui';
     ctx.fillText(mid?run.boss.name:run.boss.name+' 출현!',W/2,55);
+    ctx.restore();
   }else if(run.breakthrough&&run.clock<1){
     ctx.fillStyle='#402752';ctx.fillRect(8,23,W-16,47);
     ctx.strokeStyle='#e9b5f4';ctx.lineWidth=2;ctx.strokeRect(9,24,W-18,45);

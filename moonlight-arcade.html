@@ -4,11 +4,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.58",
+  "version": "1.59",
   "date": "2026-12-03",
   "notes": [
-    "슈팅: 마지막 동료 선택 화면을 없앴어요. 최종 돌파전이 바로 시작되고, 시작할 때 동료 아이템이 하나 떨어져요.",
-    "슈팅: 보스 체력 줄이 나올 때 화면이 납작하게 눌리던 것을 고쳤어요(글씨·그림 비율 그대로)."
+    "슈팅: 보스 체력 줄과 우정 게이지를 게임 화면 위에 겹쳐 띄워서, 보스전·중간보스 뒤에도 화면 크기가 그대로예요.",
+    "슈팅: 마지막 동료 선택 화면 없이 최종 돌파전이 바로 시작되고, 동료 아이템이 하나 떨어져요."
   ]
 };
 </script>
@@ -39,7 +39,8 @@ header button{padding:5px 7px}#hearts{color:#ff9fc6}#score{color:#ffe195;font-va
   #game #bomb:not(:disabled){animation:moonBombGlow 2.4s ease-in-out infinite}
   @keyframes moonBombGlow{50%{box-shadow:inset 0 -4px #c78343,0 0 19px 4px #ffda8070}}
 }
-#field{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#field{position:relative;flex:1;min-height:0}
+#fieldTop{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none}
 #board{width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
 footer{padding:7px 4px calc(7px + env(safe-area-inset-bottom));text-align:center;color:#e5c6ff;background:#211638;font-size:clamp(10px,3vw,13px)}
 #game footer{display:grid;grid-template-columns:minmax(0,1fr) 68px;align-items:center;gap:12px;padding:10px 10px calc(10px + env(safe-area-inset-bottom)) 4px;font-size:clamp(10px,min(3vw,1.75dvh),13px)}
@@ -65,7 +66,7 @@ footer{padding:7px 4px calc(7px + env(safe-area-inset-bottom));text-align:center
 .panel:has(#crew:not([hidden])) p{font-size:.84rem;margin:5px 0}
 .panel:has(#crew:not([hidden])) #action{width:100%;background:#ffdf96}
 #finish{display:block;margin:8px auto 0;padding:1px 5px;border:0;background:none;text-decoration:underline;color:#dfc7f4;font-size:.8rem}
-#bossHud{flex:none;text-align:center;padding:5px 22px 7px;background:#1b1533;color:#ffe3a3;font-size:.83rem}
+#bossHud{flex:none;text-align:center;padding:5px 22px 7px;background:rgba(27,21,51,.86);color:#ffe3a3;font-size:.83rem}
 #bossMeter{height:8px;margin-top:4px;background:#3a2a55;border:1px solid #9775bd;overflow:hidden}
 #bossMeter span{display:block;height:100%;background:#cc9cf2;width:100%}
 main:has(#home:not([hidden])),main:has(#sb-game:not([hidden])){width:100%;border-inline:0}
@@ -889,12 +890,7 @@ window.moonlightBlasts=['///Y/zT/zf4T/7j/7f+Z/k/9Wf2r/eT9PP/3AAsB0P+s/sr8BP20BNw
 (() => {
 const get = id => document.getElementById(id);
 const board = get('board'), bombButton = get('bomb');
-// 1.58: 보스 체력 줄이 나오면 판이 세로로 눌려 글씨가 납작해짐 → 판 비율(360x710)을 지키며 칸에 맞춤
-let fitKey='';
-function fitBoard(){const field=board.parentElement,w=field.clientWidth,h=field.clientHeight;if(!w||!h)return;
-  const key=w+'x'+h;if(key===fitKey)return;fitKey=key;
-  const k=Math.min(w/board.width,h/board.height);board.style.width=board.width*k+'px';board.style.height=board.height*k+'px';}
-addEventListener('resize',fitBoard);
+// 1.59 (사용자 선택): 보스 체력 줄·우정 게이지는 판 위에 겹쳐 띄움 → 판 칸 크기가 늘 같아 눌리거나 작아지지 않음
 const bombCount = bombButton.querySelector('.bombCount');
 const friendshipMeter=document.createElement('div');
 const friendshipFill=document.createElement('span');
@@ -902,10 +898,11 @@ friendshipMeter.hidden=true;
 friendshipMeter.setAttribute('role','progressbar');
 friendshipMeter.setAttribute('aria-label','우정 게이지');
 friendshipMeter.setAttribute('aria-valuenow','0');
-Object.assign(friendshipMeter.style,{height:'8px',background:'#38294f',borderRadius:'4px',overflow:'hidden',margin:'0 8px 4px'});
+Object.assign(friendshipMeter.style,{height:'8px',background:'#38294f',borderRadius:'4px',overflow:'hidden',margin:'4px 8px 0'});
 Object.assign(friendshipFill.style,{display:'block',height:'100%',background:'#ffaddb',width:'0%'});
 friendshipMeter.append(friendshipFill);
-get('bossHud').before(friendshipMeter);
+const fieldTop=document.createElement('div');fieldTop.id='fieldTop';
+get('field').prepend(fieldTop);fieldTop.append(friendshipMeter,get('bossHud'));
 const ctx = board.getContext('2d');
 const W = 360, H = 710, startY = 648, minY = 385, maxY = 679;
 const boardCorners = [[6,6],[W-10,6],[6,H-10],[W-10,H-10]];
@@ -1220,7 +1217,6 @@ function hud(){
     get('bossFill').style.width=ratio+'%';
     get('bossMeter').setAttribute('aria-valuenow',String(ratio));
   }
-  fitBoard();
   get('hearts').textContent='♥'.repeat(run.hp)+'♡'.repeat(3-run.hp);
   const effects=[];
   if(run.shield>0)effects.push('보호막 '+Math.ceil(run.shield)+'초');
@@ -4391,6 +4387,7 @@ function paintCombatNotices(){
     ctx.fillText(notice,W/2,294);
   }
   if(run.bossBanner>0){
+    ctx.save();ctx.translate(0,34); // 1.59: 위에 겹친 보스 체력 줄 아래로
     const mid=run.area===3;
     ctx.beginPath();ctx.roundRect(8,23,W-16,47,12);
     ctx.fillStyle=mid?'#321550':'#4e2476';ctx.fill();
@@ -4403,6 +4400,7 @@ function paintCombatNotices(){
     pixelStar(55,41,2);pixelStar(W-44,46,4);pixelStar(W-32,40,2);
     ctx.font='bold 23px system-ui';
     ctx.fillText(mid?run.boss.name:run.boss.name+' 출현!',W/2,55);
+    ctx.restore();
   }else if(run.breakthrough&&run.clock<1){
     ctx.fillStyle='#402752';ctx.fillRect(8,23,W-16,47);
     ctx.strokeStyle='#e9b5f4';ctx.lineWidth=2;ctx.strokeRect(9,24,W-18,45);
