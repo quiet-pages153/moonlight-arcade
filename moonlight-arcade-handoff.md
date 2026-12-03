@@ -258,3 +258,9 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 큰별(burstFormation/burstStar): big:true, hp 10×areaHp, 크기 56, 판정 25×24, 돌진 안 함. 죽으면 작은 별 7개(intruder, small, split, hp1, guard 0, 쏘지 않음) — 처치 수에 들어감(아이템 유지).
 - 등장 무적 고리: showGuard(큰별·tough·지휘별)만, 빛 덩어리 없이 고리만. 첫 편대 안내 글을 실제 패턴 이름으로.
 - 측정(쉬움, 로봇 30초): 1구역 Lv4 67처치 3.7초, 3구역 Lv8 75처치 2.6초, 3구역 Lv3 42처치 5.2초, 5구역 Lv10 88처치 3.0초. 오류 0. 손맛·보스 처치 시간은 미확인. 코덱스 검토 없이 자체 작업.
+## 1.53 (2026-12-03) 큰별 10개·출현 문구·아이템 낙하 성격
+- burstChildren=10 (사용자 지정), 홀짝으로 안쪽(85~115)·바깥(150~190) 속도. 큰별 4개 편대는 delay 1.1초 간격. 큰별 처치: burst 'heavy' 추가 + impact(.05,7,.12). tough 처치도 'bigEnemyKill'.
+- 'paintFormationWarnings': 구역 첫 편대(stage 1)에서 등장 무적 몹이 있으면 '적 출현 중 · 잠깐 무적' (1구역은 안내 배너 아래 y112).
+- 아이템 d.fall: 빠름 1.55(20%, 꼬리 빛)·보통 1(45%)·느림 .62(20%)·도망(15%, star만: 좌우 26px 흔들림 + 토끼 70px 안이면 최대 50px 비킴). companion·bomb·shield는 늘 보통.
+- 사용자 지시(2026-12-03): 아이디어를 말하면 바로 만들지 말고 의견(장단점·추천)부터. 
+- 확인: 오류 0, 문구 화면 확인. 큰별 터지는 순간 사진은 못 찍음.

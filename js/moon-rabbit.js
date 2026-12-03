@@ -1417,19 +1417,19 @@ function wave(){
 const firstRoutes=['spiral','snake','zipper','rise','spiral']; // 1.50: 1~5구역 첫 편대 등장(나선·지네·지퍼·아래 기습·나선)
 // 1.52 (사용자 지시): 구역마다 원래 편대는 1개만 남기고 새 패턴·큰별 터지기로 교체
 const stagePlan=[['spiral','old','burst'],['snake','zipper','old'],['zipper','old','burst'],['rise','old','spiral'],['spiral','burst','old']];
-const burstChildren=7;
+const burstChildren=10; // 1.53 (사용자 지시): 큰별 1개 → 작은 별 10개, 안쪽·바깥 두 겹
 function burstFormation(){ // 큰별이 내려와 자리 잡고, 터지면 작은 별 7개가 사방으로 흩어짐(작은 별은 쏘지 않음, 한 방)
   const n=run.area<=2?3:4,hp=Math.round(10*areaHp());
   for(let i=0;i<n;i++){
     const x=W/2+(i-(n-1)/2)*(n===3?100:78),y=120+(i%2)*38;
-    const entry={route:'drop',fromX:x,fromY:-40,delay:i*.45,duration:1.3};
+    const entry={route:'drop',fromX:x,fromY:-40,delay:i*(n===4?1.1:.45),duration:1.3}; // 1.53: 4개면 차례로(동시에 터지지 않게)
     run.entryEnd=Math.max(run.entryEnd,entry.delay+entry.duration+3);
     run.enemies.push({baseX:x,baseY:y,x,y:-40,row:0,lane:i-(n-1)/2,wing:0,big:true,hp,phase:'formation',time:0,entry});
   }
 }
 function burstStar(r,t){
   for(let i=0;i<burstChildren;i++){
-    const a=i/burstChildren*Math.PI*2+Math.random()*.3,sp=95+Math.random()*35;
+    const outer=i%2,a=i/burstChildren*Math.PI*2+Math.random()*.25,sp=outer?150+Math.random()*40:85+Math.random()*30;
     r.enemies.push({x:t.x,y:t.y,phase:'intruder',row:i%2,hp:1,split:true,fragile:true,small:true,guard:0,
       vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*.7+55,fires:Infinity});
   }
@@ -2406,7 +2406,8 @@ function hitEnemy(r,s,target){
     target.phase==='escort'?'#b5d8ff':'#c8abef';
   if(s.bomb){s.points=(s.points??0)+points;}
   else{
-    burst(target.x,target.y,1,0,color,heavy?'bigEnemyKill':'enemyKill');
+    burst(target.x,target.y,1,0,color,heavy||target.tough?'bigEnemyKill':'enemyKill');
+    if(target.big){burst(target.x,target.y,1,0,'#fff2b4','heavy');impact(.05,7,.12);} // 1.53: 큰별은 크게 펑
     if(r.scorePopups.length>=maxBursts)r.scorePopups.shift();
     r.scorePopups.push({x:target.x,y:target.y,points,t:scorePopupDuration,heavy});
   }
@@ -2845,7 +2846,15 @@ function update(dt){
   }
   const hit=(x,y,radius)=>Math.abs(x-r.x)<radius&&Math.abs(y-(r.y+1))<radius;
   for(const d of r.drops){
-    d.y+=(r.enemies.length?146:335)*dt;
+    // 1.53 (사용자 지시): 아이템마다 떨어지는 성격을 다르게(빠름·보통·느림·도망) — 뭉치지 않고 반갑고도 긴장되게
+    if(d.fall===undefined){const k=Math.random(),safe=d.type==='companion'||d.type==='bomb'||d.type==='shield';
+      d.fall=safe?1:k<.2?1.55:k<.65?1:k<.85?.62:d.type==='star'?'dodge':1;d.born=r.clock;d.x0=d.x;d.home=d.x;} // 동료·폭탄·보호막은 늘 보통, 도망은 무기 별만
+    const dodge=d.fall==='dodge';
+    d.y+=(r.enemies.length?146:335)*(dodge?.8:d.fall)*dt;
+    if(dodge){
+      const t=r.clock-d.born;d.x0+=0;d.x=clamp(d.x0+Math.sin(t*3.2)*26,18,W-18);
+      if(Math.abs(r.x-d.x)<70&&r.y-d.y<230&&r.y>d.y){d.x0=clamp(d.x0+(d.x<r.x?-1:1)*48*dt,Math.max(18,d.home-50),Math.min(W-18,d.home+50));} // 살짝만 피함(최대 50px)
+    }
     if(d.type==='companion'&&hit(d.x,d.y,22)){
       d.dead=true;
       collectCompanion(d.id);
@@ -3370,6 +3379,13 @@ function paintIntruderWarning(){
 }
 function paintFormationWarnings(){
   const r=run,f=r.combat;
+  // 1.53 (사용자 지시): 등장 무적이 왜 안 맞는지 알려 주는 문구
+  if(r.stage===1&&!r.boss&&!r.escort&&!r.extra&&!r.breakthrough&&r.enemies.some(e=>e.guard>0&&(e.phase==='formation'||e.big))){ // 구역 첫 편대만
+    const y=r.area===1&&r.clock<combatWarning?112:78;
+    ctx.fillStyle='rgba(42,18,64,.88)';ctx.fillRect(86,y,W-172,26);
+    ctx.fillStyle='#fff2c2';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+    ctx.fillText('적 출현 중 · 잠깐 무적',W/2,y+18);
+  }
   const label=side=>side<0?'왼쪽':'오른쪽';
   const edge=side=>side<0?43:W-43;
   const marker=(x,y)=>{
@@ -3858,7 +3874,13 @@ function paint(){
   }
   paintFormationWarnings();
   for(const s of run.shots)beam(s);
-  for(const d of run.drops)paintItem(d);
+  for(const d of run.drops){
+    if(d.fall===1.55&&d.type!=='companion'){ // 1.53: 빠른 아이템은 꼬리 빛
+      const g=ctx.createLinearGradient(d.x,d.y-46,d.x,d.y-6);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(1,itemColors[d.type]||'#fff');
+      ctx.save();ctx.globalAlpha=.75;ctx.fillStyle=g;ctx.fillRect(d.x-4,d.y-46,8,40);ctx.restore();
+    }
+    paintItem(d);
+  }
   for(const s of run.sparks){
     const elapsed=s.life-s.t,fade=Math.min(1,s.t*5);
     const staticDebris=reducedMotion.matches&&(s.enemyHit||s.enemyKill||s.hit||s.destroyed||s.kill);
