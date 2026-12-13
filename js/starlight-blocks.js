@@ -67,12 +67,9 @@ function formatTime(ms) {
   return String(Math.floor(tenths/600)).padStart(2,'0')+':'+
     String(Math.floor(tenths/10)%60).padStart(2,'0')+'.'+tenths%10;
 }
+// 1.61 (사용자 선택): 모든 난이도에서 단계마다 바닥을 약 1줄씩 줄임(23→16줄). 예전 표: 3:1 4:1+1 5:2 6:1+1+1 7:3 8:2+1 9:3+2 10:2+2
+// 쉬움은 빈칸이 끝까지 2개, 보통·어려움은 7단계부터 1개(난이도 차이: 속도·빈칸·어려움은 한 단계 앞당김)
 const attacksByLevel = {
-  3:[[1,1]], 4:[[1,1],[3,1]], 5:[[1,2]], 6:[[1,1],[3,1],[4,1]],
-  7:[[1,3]], 8:[[1,2],[3,1]], 9:[[1,3],[3,2]], 10:[[1,2],[3,2]]
-};
-// 1.60 (사용자 선택): 쉬움은 단계마다 바닥을 약 1줄씩 줄임(23→16줄), 빈칸은 끝까지 2개
-const easyAttacksByLevel = {
   3:[[1,1]], 4:[[1,1]], 5:[[1,2]], 6:[[1,1],[3,1]],
   7:[[1,2]], 8:[[1,1],[3,1]], 9:[[1,2],[3,1]], 10:[[1,2],[3,1]]
 };
@@ -685,7 +682,7 @@ function contactFloor() {
 const attackLevel = level => level+difficulties[state.difficulty].attackShift;
 function planAttacks(level) {
   const easy = state.difficulty === 'easy';
-  const pattern = (easy ? easyAttacksByLevel : attacksByLevel)[level];
+  const pattern = attacksByLevel[level];
   if (!pattern) return;
   const gap = Math.floor(Math.random()*width);
   for (const [delay,count] of pattern) {
