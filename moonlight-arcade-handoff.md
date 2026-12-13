@@ -284,4 +284,4 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 ## 1.59 (2026-12-03) 보스 체력 줄·우정 게이지를 판 위에 겹침 (사용자 선택)
 - 1.58의 fitBoard(비율 맞춰 판 줄이기)는 중간보스 뒤·보스전에 판이 작아지고 양옆 빈 띠가 생겨 사용자 지적 → 삭제.
 - #fieldTop(절대 위치, #field 맨 위)에 우정 게이지와 #bossHud를 넣음. #field 크기가 늘 같아 판이 눌리지도 작아지지도 않음. #bossHud 바탕은 반투명(.86). 보스 등장 띠는 34px 아래로(translate).
-- review/점검.html CSS에도 #fieldTop 추가.
+- review/점검.html CSS에도 #fieldTop 추가.- 1.60 (2026-12-14, 사용자 선택 "추천안"): 별빛 블록 쉬움만 easyAttacksByLevel(3~10단계 1,1,2,2,2,2,3,3줄 = 16줄, 예전 23줄), 쉬움은 7단계 뒤에도 빈칸 2개. 보통·어려움은 attacksByLevel 그대로.

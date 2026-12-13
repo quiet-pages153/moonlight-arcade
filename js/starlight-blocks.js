@@ -71,6 +71,11 @@ const attacksByLevel = {
   3:[[1,1]], 4:[[1,1],[3,1]], 5:[[1,2]], 6:[[1,1],[3,1],[4,1]],
   7:[[1,3]], 8:[[1,2],[3,1]], 9:[[1,3],[3,2]], 10:[[1,2],[3,2]]
 };
+// 1.60 (사용자 선택): 쉬움은 단계마다 바닥을 약 1줄씩 줄임(23→16줄), 빈칸은 끝까지 2개
+const easyAttacksByLevel = {
+  3:[[1,1]], 4:[[1,1]], 5:[[1,2]], 6:[[1,1],[3,1]],
+  7:[[1,2]], 8:[[1,1],[3,1]], 9:[[1,2],[3,1]], 10:[[1,2],[3,1]]
+};
 const valid = (piece, board = state.board) => piece.cells.every(([cx,cy]) => {
   const x = cx + piece.x, y = cy + piece.y;
   return x >= 0 && x < width && y >= 0 && y < height && !board[y][x];
@@ -679,13 +684,14 @@ function contactFloor() {
 // Shifted levels past the table (hard 10 -> 11) schedule nothing, so the level-10 pattern is never booked twice.
 const attackLevel = level => level+difficulties[state.difficulty].attackShift;
 function planAttacks(level) {
-  const pattern = attacksByLevel[level];
+  const easy = state.difficulty === 'easy';
+  const pattern = (easy ? easyAttacksByLevel : attacksByLevel)[level];
   if (!pattern) return;
   const gap = Math.floor(Math.random()*width);
   for (const [delay,count] of pattern) {
     const rows = Array.from({length:count},(_,i) => {
       const hole = (gap+delay*3+i*3)%width;
-      const holes = level >= 7 ? [hole] :
+      const holes = level >= 7 && !easy ? [hole] :
         [hole,(hole+(level===3 ? (hole===width-1 ? -1 : 1) : 3))%width];
       return empty().map((_,x) => holes.includes(x) ? null : 'rubble');
     });
