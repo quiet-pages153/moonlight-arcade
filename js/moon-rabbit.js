@@ -3775,9 +3775,6 @@ function paintBombRain(age){
 }
 function paint(){
   paintBackground();
-  ctx.strokeStyle='#665087';ctx.strokeRect(4,4,W-8,H-8);
-  ctx.fillStyle='#c9a2e5';
-  for(const [x,y] of boardCorners)ctx.fillRect(x,y,4,4);
   const bombActive=run.bombTime>0;
   const bombAge=bombDuration-run.bombTime;
   const bombFlash=bombActive&&!reducedMotion.matches?clamp(1-Math.abs(bombAge-bombFlashAt)/.055,0,1):0;

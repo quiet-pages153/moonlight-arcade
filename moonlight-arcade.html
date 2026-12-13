@@ -4,11 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.62",
+  "version": "1.63",
   "date": "2026-12-14",
   "notes": [
-    "별빛 블록: 단계가 올라가도 음악이 빨라지지 않아요.",
-    "별빛 블록: 5단계와 9단계에서 더 경쾌하고 빠른 곡으로 바뀌어요."
+    "달토끼 슈팅: 게임판 둘레의 네모 테두리를 없앴어요."
   ]
 };
 </script>
@@ -166,7 +165,6 @@ clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%)
   .twinkles .bulb{opacity:0}
 }
 header,footer{background:#261a3e;box-shadow:inset 0 0 0 1px #735491}
-#field{border-inline:2px solid #735491}
 .panel{border-radius:8px;box-shadow:inset 0 0 0 3px #51376f,0 6px 0 #140f22}
 #soundPanel{width:min(86vw,310px);padding:18px;color:#f3ddff;background:#281c42;border:2px solid #aa8ad2;border-radius:9px}
 #soundPanel::backdrop{background:#120d24c9}
@@ -4664,9 +4662,6 @@ function paintBombRain(age){
 }
 function paint(){
   paintBackground();
-  ctx.strokeStyle='#665087';ctx.strokeRect(4,4,W-8,H-8);
-  ctx.fillStyle='#c9a2e5';
-  for(const [x,y] of boardCorners)ctx.fillRect(x,y,4,4);
   const bombActive=run.bombTime>0;
   const bombAge=bombDuration-run.bombTime;
   const bombFlash=bombActive&&!reducedMotion.matches?clamp(1-Math.abs(bombAge-bombFlashAt)/.055,0,1):0;
