@@ -108,47 +108,77 @@ function toast(message, duration = 1450) {
 const clips = {drop:"assets/blocks/soft-drop.wav",land:"assets/blocks/land.wav",hard:"assets/blocks/hard-land.wav",clear:"assets/blocks/clear.wav"};
 const clearClips = ["assets/blocks/clear-1.wav","assets/blocks/clear-2.wav","assets/blocks/clear-3.wav","assets/blocks/clear-4.wav"];
 const fallback = {};
-let music, musicBeat = -1;
+let music;
 let audioNeedsTap = false;
 function showAudioPrompt() {
   get('audio-enable').hidden = !audioNeedsTap || (record.muted && record.musicMuted) ||
     !activeModes.includes(state?.mode);
 }
-const musicBeatLength = 60/116/2;
+// 1.62 (사용자 선택): 단계가 올라도 빨라지지 않고, 5단계·9단계에서 곡이 바뀜(2초에 걸쳐 바꿈)
+// 5~8단계 Amusement park Stage, 9~10단계 Joyfully(둘 다 MintoDog, CC0). 소리 크기는 파일에서 원곡에 맞춤
+const musicTracks = [
+  {from:1,src:"assets/blocks/starlight-cloud-circuit.mp3"},
+  {from:5,src:"assets/blocks/starlight-stage-mid.mp3"},
+  {from:9,src:"assets/blocks/starlight-stage-final.mp3"}
+];
+const musicVolume = .25;
+let musicPlayers = [], musicIndex = -1, musicFade = 0;
+const musicTrackFor = level => musicTracks.reduce((found,track,i) => level >= track.from ? i : found,0);
+function musicPlayer(i) {
+  if (!musicPlayers[i]) {
+    const player = new Audio(musicTracks[i].src);
+    player.loop = true;
+    player.preload = 'auto';
+    player.volume = musicVolume;
+    musicPlayers[i] = player;
+  }
+  return musicPlayers[i];
+}
+function fadeMusic(from, to) {
+  clearInterval(musicFade);
+  const started = performance.now();
+  musicFade = setInterval(() => {
+    const t = Math.min(1,(performance.now()-started)/2000);
+    if (from) from.volume = musicVolume*(1-t);
+    if (to) to.volume = musicVolume*t;
+    if (t < 1) return;
+    clearInterval(musicFade);
+    if (from) { from.pause(); from.volume = musicVolume; }
+  },50);
+}
 function musicPressure() {
-  if (!music || music.paused || record.musicMuted) return;
-  const top = state.board.findIndex(row => row.some(Boolean));
-  const pressured = state.level >= 5 || (top >= 0 && top <= 6);
-  music.playbackRate = pressured ? 1.065 : 1;
-  const beat = Math.floor(music.currentTime/musicBeatLength);
-  if (beat === musicBeat) return;
-  musicBeat = beat;
-  if (!pressured || record.muted || audio?.state !== 'running') return;
-  const clock = audio.currentTime;
-  const pulse = audio.createOscillator();
-  const envelope = audio.createGain();
-  pulse.type = 'triangle';
-  pulse.frequency.setValueAtTime(beat%4===0 ? 155 : 465,clock);
-  pulse.frequency.exponentialRampToValueAtTime(beat%4===0 ? 58 : 210,clock+.065);
-  envelope.gain.setValueAtTime(beat%4===0 ? .12 : .048,clock);
-  envelope.gain.exponentialRampToValueAtTime(.001,clock+.085);
-  pulse.connect(envelope).connect(audio.destination);
-  pulse.start(clock);
-  pulse.stop(clock+.09);
+  if (!music || music.paused || record.musicMuted || !state) return;
+  const index = musicTrackFor(state.level);
+  const next = musicTrackFor(state.level+1);
+  if (next !== index) musicPlayer(next);
+  if (index === musicIndex) return;
+  const previous = music;
+  musicIndex = index;
+  music = musicPlayer(index);
+  music.currentTime = 0;
+  music.volume = 0;
+  music.play().catch(() => {});
+  if (music.volume !== 0) { previous.pause(); music.volume = musicVolume; return; } // 아이폰은 음량을 못 바꿔서 바로 바꿈
+  fadeMusic(previous,music);
 }
 function syncMusic() {
   if (typeof Audio !== 'function') return;
   try {
     const playing = state?.mode === 'play' || (state?.mode === 'power' && state.beforeAim === 'play');
     if (record.musicMuted || shell.hidden || !playing) {
-      music?.pause();
+      clearInterval(musicFade);
+      musicPlayers.forEach(player => { player.pause(); player.volume = musicVolume; });
       return;
     }
-    if (!music) {
-      music = new Audio("assets/blocks/starlight-cloud-circuit.mp3");
-      music.loop = true;
-      music.volume = .25;
+    const index = musicTrackFor(state.level);
+    if (!music || index !== musicIndex) {
+      if (music && index !== musicIndex) music.pause();
+      musicIndex = index;
+      music = musicPlayer(index);
+      if (state.mode === 'play' && state.placements === 0) music.currentTime = 0;
     }
+    const next = musicTrackFor(state.level+1);
+    if (next !== index) musicPlayer(next); // 바뀌기 한 단계 전에 미리 불러오기
     if (music.paused) music.play().then(() => {
       audioNeedsTap = false;
       showAudioPrompt();

@@ -286,3 +286,4 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - #fieldTop(절대 위치, #field 맨 위)에 우정 게이지와 #bossHud를 넣음. #field 크기가 늘 같아 판이 눌리지도 작아지지도 않음. #bossHud 바탕은 반투명(.86). 보스 등장 띠는 34px 아래로(translate).
 - review/점검.html CSS에도 #fieldTop 추가.- 1.60 (2026-12-14, 사용자 선택 "추천안"): 별빛 블록 쉬움만 easyAttacksByLevel(3~10단계 1,1,2,2,2,2,3,3줄 = 16줄, 예전 23줄), 쉬움은 7단계 뒤에도 빈칸 2개. 보통·어려움은 attacksByLevel 그대로.
 - 1.61 (2026-12-14, 사용자 "보통 어려움도 같이 줄이자"): attacksByLevel 하나를 16줄 표로 바꿔 모든 난이도에 적용(easyAttacksByLevel 삭제). 쉬움만 빈칸 2개 유지. 예전 표는 코드 주석에.
+- 1.62 (2026-12-14, 사용자 선택): 별빛 블록 음악 — 빨라지기(playbackRate 1.065)·덧박자 삭제. musicTracks: 1~4단계 cloud-circuit, 5~8단계 assets/blocks/starlight-stage-mid.mp3(Amusement park Stage), 9~10단계 starlight-stage-final.mp3(Joyfully 루프판). 둘 다 MintoDog, opengameart.org, CC0. ffmpeg로 96kbps 스테레오, 원곡 평균 음량(-18.3dB)에 맞춰 -5.8dB/-4.9dB. 2초 크로스페이드(아이폰은 음량 못 바꿔 바로 교체), 바뀌기 한 단계 전에 미리 불러옴. 곡 고르기 페이지: claude.ai/artifact/CGRdGvK6Uc4LZ16oKPkNDX
