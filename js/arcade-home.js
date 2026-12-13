@@ -94,6 +94,7 @@ if(online){
   checkVersion();
 }
 const blocksRecordKey='moonlight-starlight-blocks-v1';
+const minesRecordKey='moonlight-mines-v1';
 const homeCardKey='moonlight-arcade.home-card';
 const gameCards=[...document.querySelectorAll('[data-game]')];
 function readBlocksRecord(){
@@ -106,9 +107,11 @@ if(!gameCards.some(card=>card.dataset.game===recordGame))recordGame='rabbit';
 function refreshHomeRecords(){
   const rabbit=recordGame==='rabbit';
   const blocks=recordGame==='blocks';
+  const mines=recordGame==='mines';
   get('home-rabbit-records').hidden=!rabbit;
   get('home-block-records').hidden=!blocks;
-  get('home-pending-records').hidden=rabbit||blocks;
+  get('home-mines-records').hidden=!mines;
+  get('home-pending-records').hidden=rabbit||blocks||mines;
   get('album').hidden=!rabbit;
   if(!rabbit){
     get('collection').hidden=true;
@@ -125,6 +128,16 @@ function refreshHomeRecords(){
     const seconds=String(Math.floor(tenths/10)%60).padStart(2,'0');
     get('home-block-time').textContent=bestTime===null?'—':minutes+':'+seconds+'.'+tenths%10;
     get('home-block-wins').textContent=Number(wins).toLocaleString('ko-KR')+'회';
+  }
+  if(mines){
+    let saved={};
+    try { saved=JSON.parse(localStorage.getItem(minesRecordKey))||{}; } catch {}
+    const level=['normal','hard'].includes(saved.difficulty)?saved.difficulty:'easy';
+    const {bestTime=null,bestStreak=0}=saved.byDifficulty?.[level]||{};
+    get('home-mines-level').textContent={easy:'쉬움',normal:'보통',hard:'어려움'}[level];
+    const sec=Math.floor(bestTime/1000);
+    get('home-mines-time').textContent=bestTime===null?'—':String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+    get('home-mines-wins').textContent=Number(bestStreak).toLocaleString('ko-KR')+'판';
   }
 }
 window.moonlightArcade=Object.freeze({
