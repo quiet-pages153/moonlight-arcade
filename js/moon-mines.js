@@ -97,6 +97,8 @@ main:has(#mm-game:not([hidden])){width:100%;border-inline:0}
 #mm-top,#mm-stats,#mm-modes{display:flex;align-items:center;gap:6px}
 #mm-title{flex:1;font-size:20px;font-weight:900;text-shadow:0 2px #5a2d8a}
 #mm-stats span{display:flex;align-items:center;gap:5px;border-radius:10px;border-color:#8a64c8;background:#33204f;cursor:default;font-variant-numeric:tabular-nums}
+#mm-stats span{white-space:nowrap;flex:0 0 auto}
+@media (max-width:360px){#mm-stats{gap:4px}#mm-stats span{padding:0 7px;gap:3px;font-size:14px}}
 #mm-level{margin-left:auto}
 #mm-space{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 #mm-board{position:relative;display:grid;width:max-content;margin:auto;gap:var(--gap);padding:var(--pad);border:0;border-radius:14px;background:#0b0418;box-shadow:0 0 0 1px #0b0418,0 6px 18px #0008;touch-action:none;user-select:none;-webkit-touch-callout:none;grid-template-columns:repeat(var(--cols),var(--cell));grid-auto-rows:var(--cell)}
@@ -123,6 +125,17 @@ main:has(#mm-game:not([hidden])){width:100%;border-inline:0}
 #mm-hold{display:block;text-align:center;font-size:14px}
 #mm-modes button{flex:1}
 #mm-game #mm-open{display:none}
+/* 먹구름 표시 단추: 오른쪽 아래, 판 칸과 같은 모양 + 금색 달 (사용자 선택 2026-12-14) */
+#mm-game #mm-modes{justify-content:flex-end;padding-right:8px;gap:10px}
+#mm-game #mm-modes button#mm-mark{flex:0 0 auto;width:60px;height:60px;padding:0;border:0;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(#6b49a8,#4a2f7e);box-shadow:inset 0 -4px #2e1a52,inset 0 3px #9b7bd8,0 4px 10px #0008}
+#mm-game #mm-modes button#mm-mark::before{content:'';width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 66% 30%,transparent 41%,#ffdc74 43%);filter:drop-shadow(0 0 3px gold)}
+#mm-game #mm-modes button#mm-mark[aria-pressed=true]{background:linear-gradient(#6b49a8,#4a2f7e);box-shadow:inset 0 -4px #2e1a52,inset 0 3px #9b7bd8,0 0 0 3px #ffdc74,0 0 18px 4px #ffd36b99}
+#mm-marklbl{font-size:14px;font-weight:800;color:#e8dcff;cursor:pointer}
+#mm-modes:has(#mm-mark[aria-pressed=true]) #mm-marklbl{color:#ffdc74}
+/* 연습 판 안내 테두리는 단추 바깥 빛으로 (단추의 ::before는 달 그림) */
+#mm-game #mm-modes button#mm-mark.mm-target::before{position:static;inset:auto;box-shadow:none;animation:none}
+#mm-game #mm-modes button#mm-mark.mm-target{animation:mm-markpulse 1s ease-in-out infinite alternate}
+@keyframes mm-markpulse{from{box-shadow:inset 0 -4px #2e1a52,inset 0 3px #9b7bd8,0 0 0 3px #ffdc74}to{box-shadow:inset 0 -4px #2e1a52,inset 0 3px #9b7bd8,0 0 0 5px #ffdc74,0 0 16px 4px #ffd36b}}
 #mm-toast{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:3;max-width:94%;width:max-content;padding:8px 14px;border-radius:18px;background:#2a1240;border:2px solid #ffdc74;color:#fff;font-size:15px;font-weight:800;text-align:center;box-shadow:0 6px 18px #000a;pointer-events:none;animation:mm-toast 2.2s both}
 #mm-toast[hidden]{display:none}
 @keyframes mm-toast{0%{opacity:0;transform:translate(-50%,8px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
@@ -170,7 +183,7 @@ shell.innerHTML = `<div id="mm-stage"><div id="mm-top"><button id="mm-back" aria
 <div id="mm-guide" class="panel" hidden><button id="mm-skip">건너뛰기</button><span id="mm-instruction" aria-live="polite"></span><button id="mm-next" hidden>다음</button></div>
 <div id="mm-space"><div id="mm-board" tabindex="0" role="group" aria-label="밤하늘 판"></div><div id="mm-toast" role="status" hidden></div></div>
 <div id="mm-hint">숫자 = 둘레 8칸에 숨은 <b>먹구름</b> 수. 먹구름을 다 피해 칸을 다 열면 <b>별자리</b>가 밝아져요. <span id="mm-hold">길게 누르면 먹구름 표시</span></div>
-<div id="mm-modes"><button id="mm-open">✦ 칸 열기</button><button id="mm-mark">☾ 먹구름 표시</button></div><div id="mm-result" class="panel" hidden><h2 id="mm-rtitle"></h2><p id="mm-rmsg"></p><div id="mm-ractions"></div></div></div>
+<div id="mm-modes"><button id="mm-open">✦ 칸 열기</button><label id="mm-marklbl" for="mm-mark">먹구름 표시</label><button id="mm-mark" aria-label="먹구름 표시"></button></div><div id="mm-result" class="panel" hidden><h2 id="mm-rtitle"></h2><p id="mm-rmsg"></p><div id="mm-ractions"></div></div></div>
 <div id="mm-diff" hidden role="dialog" aria-modal="true" aria-labelledby="mm-diff-title"><div class="difficultyPanel"><h2 id="mm-diff-title">난이도 선택</h2><div class="difficultyOptions"><button class="tile" data-diff="easy">쉬움</button><button class="tile" data-diff="normal">보통</button><button class="tile" data-diff="hard">어려움</button></div><button class="mm-plain" data-diff="back">돌아가기</button></div></div><div id="mm-overlay" hidden><div id="mm-card" class="panel" role="dialog" aria-modal="true" aria-labelledby="mm-heading"><h2 id="mm-heading"></h2><p id="mm-message"></p><div id="mm-actions"></div></div></div>`;
 document.querySelector('main').append(shell);
 const el = name => shell.querySelector('#mm-' + name);
@@ -206,6 +219,25 @@ function tone(hz, offset=0, length=.09, volume=.09) {
   gain.gain.exponentialRampToValueAtTime(.001,t+length);
   osc.connect(gain).connect(audio.destination);
   osc.start(t); osc.stop(t+length);
+}
+// 실패 소리 F1 (사용자 선택 2026-12-14): 찌그러뜨린 낮은 '퐁' + 솔-미-도 내려가는 3음
+function sadTune() {
+  if (!audio || audio.state !== 'running') return;
+  const a = audio, now = a.currentTime;
+  const o = a.createOscillator(), g = a.createGain(), ws = a.createWaveShaper(), curve = new Float32Array(256);
+  for (let k=0;k<256;k++) curve[k] = Math.tanh((k/128-1)*3);
+  ws.curve = curve; o.type = 'triangle';
+  o.frequency.setValueAtTime(180,now); o.frequency.exponentialRampToValueAtTime(70,now+.35);
+  g.gain.setValueAtTime(.001,now); g.gain.exponentialRampToValueAtTime(.5,now+.01); g.gain.exponentialRampToValueAtTime(.001,now+.35);
+  o.connect(ws).connect(g).connect(a.destination); o.start(now); o.stop(now+.37);
+  const note = (hz, at, len, vol, type, to) => {
+    const t = now+at, x = a.createOscillator(), y = a.createGain();
+    x.type = type; x.frequency.setValueAtTime(hz,t); if (to) x.frequency.exponentialRampToValueAtTime(to,t+len);
+    y.gain.setValueAtTime(.001,t); y.gain.exponentialRampToValueAtTime(vol,t+.012); y.gain.exponentialRampToValueAtTime(.001,t+len);
+    x.connect(y).connect(a.destination); x.start(t); x.stop(t+len+.02);
+  };
+  [[392,.25],[330,.5],[262,.75]].forEach(([hz,at],k)=>{ const len = k===2 ? .8 : .22; note(hz,at,len,.13,'triangle'); note(hz/2,at,len,.06,'sine'); });
+  note(262,.75,.8,.05,'triangle',247);
 }
 function unlock() {
   try {
@@ -404,7 +436,7 @@ function openAt(i) {
       if (!n) next.push(...near[j]);
       if (sounds < 12) {
         const hz = wave.length===1 && depth===0 ? 300+(j*137)%401 : scale[sounds%5]*2**Math.floor(sounds/5);
-        tone(Math.min(1760,hz),sounds*.032,.075,.055); sounds++;
+        tone(Math.min(1760,hz),sounds*.032,.09,.16); sounds++; // 사용자: '톡'은 빼고 원래 소리만 키움 (2026-12-14)
       }
     }
     wave = next; depth++;
@@ -528,7 +560,7 @@ function win() {
 }
 function lose(hit) {
   freeze(); state.phase='lost'; grid.classList.add('blast'); syncMusic();
-  [165,330,495,660,825].forEach((hz,k)=>tone(hz,0,.32-k*.035,.15/(k+1)));
+  [165,330,495,660,825].forEach((hz,k)=>tone(hz,0,.32-k*.035,.15/(k+1))); sadTune();
   const mines=[hit];
   state.board.forEach((n,i)=>{
     if (n===-1 && i!==hit) mines.push(i);
