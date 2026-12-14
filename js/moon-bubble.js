@@ -8,7 +8,7 @@ let ROWS = 20; // 지금 판의 줄 수 (탑 오르기 판은 60)
 const TUNE = {
   run: 6, gravity: 42, jump: 19, fall: 15, coyote: .08, jumpBuffer: .12,
   shotSpeed: 17, shotTime: .26, floatUp: 1.4, bubbleLife: 9, fireGap: .2, fireBuffer: .15, maxBubbles: 14,
-  enemySpeed: 2.2, earlySlow: .85, angryMul: 1.7, lapMul: .2, stageMul: .025, trapTime: 7, trapTimeMin: 4, hurryAt: 45,
+  enemySpeed: 2.2, speedFirst: .85, speedLast: 1.4, angryMul: 1.7, lapMul: .2, stageMul: .025, trapTime: 7, trapTimeMin: 4, hurryAt: 45,
   invuln: 2.2, lives: 3, candy: 500, candyMax: 16000, extraLife: 30000,
   orbSpeed: 5, shotR: .5, trapR: .8, chaserAt: 70, letterGap: 9, specialGap: 12, itemAt: 12, itemLife: 12, maxLives: 5, fullLifeBonus: 10000, heartAt: 15 // 버블 크기: 사용자 선택 '키운 것' (2026-12-14)
 };
@@ -52,7 +52,7 @@ L(`####....#### #..........# #..........# #..#....#..# #..#..J.#..# #.########.#
 L(`####....#### #..........# #..........# #.N........# ###..##.##.# #..........# #..........# #...G..J...# #..##.###..# #..........# #F.........# ###..##..### #..........# #..........# #...J..G...# #.###..###.# #..........# #..........# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #..........# #..F....F..# #..........# #.##....##.# #..........# #..........# ##........## #.#......#.# #..#.JN.#..# #...####...# #..........# #..........# #.G......G.# ####....#### #..........# #.P........# ####....####`),
 L(`####....#### #..........# #....O.....# #...####...# #...###....# #..........# #..........# #......##### #..........# #........Y.# #...###....# #..........# #..........# ####.......# #..........# #........S.# #...###....# #..........# #..........# #......##### #..........# #..........# #...###....# #..........# #F.........# ####.......# #..........# #..........# #...###....# #..........# #..........# #......##### #..........# #...N......# #...###....# #..........# #..........# ####.......# #..........# #...G......# #...###....# #..........# #..........# #......##### #..........# #..........# #...###....# #..........# #J.........# ####.......# #..........# #..........# #...###....# #..........# #..........# #......##### #..........# #..........# #.P........# ############`),
-L(`####....#### #..........# #.....###..# #...##.....# #..#....J..# #.#.....#### #.#........# ##...G.....# ##..####...# ##.........# #.#......Y.# #.#..S.....# #..#..####.# #...##..J..# #.....###### #..........# #....F..F..# #...###.#### #.P........# ####....####`),
+L(`####....#### #..........# #.....###..# #...##.....# #..#....J..# #.#.....#### #.#........# ##...G.....# ##..####...# ##.........# #.#......Y.# #.#..G.....# #..#..####.# #...##..J..# #.....###### #..........# #....F..F..# #...###.#### #.P........# ####....####`),
 L(`####....#### #..........# #..........# #.....J....# #....##....# #..........# #......G...# #...####...# #..........# #.Y......S.# #..######..# #..........# #.N......N.# ###.####.### #..........# #..........# #...F..F...# #..######..# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #..........# #.....M....# #..........# #.##....##.# #..........# ##........## ###......### ####.JJ.#### #...####...# #..........# #..........# #.G......N.# ###......### ####....#### #..........# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #.S......J.# #.......#### #..........# #....G.....# #...###....# #..........# #.J........# ####.......# #..........# #....N.....# #...###....# #..........# #.......YF.# #......##### #..........# #.P........# ####....####`),
@@ -357,7 +357,7 @@ function stageNumber() { return state.practice ? 0 : state.lap*LEVELS.length + s
 function updateHud() {
   el('stage').textContent = state.practice ? '연습' : stageNumber();
   el('score').textContent = state.score.toLocaleString('ko-KR');
-  el('lives').textContent = state.lives;
+  el('lives').textContent = Math.max(0, state.lives);
   // 기존 최고 기록 (넘으면 지금 점수가 최고로 바뀌고 금색 테두리)
   const beat = !state.practice && state.score > rec.bestScore;
   el('best').textContent = Math.max(rec.bestScore, beat ? state.score : 0).toLocaleString('ko-KR');
@@ -485,7 +485,7 @@ function step(dt) {
   }
 
   // 악당
-  const lapMul = (1 + s.lap*TUNE.lapMul + s.index*TUNE.stageMul)*(s.lap === 0 && s.index < 3 ? TUNE.earlySlow : 1); // 판이 올라갈수록 조금씩 빨라짐, 1~3판은 느리게
+  const lapMul = (1 + s.lap*TUNE.lapMul)*(TUNE.speedFirst + (TUNE.speedLast - TUNE.speedFirst)*s.index/(LEVELS.length - 1)); // 1.78 (사용자): 판마다 고르게 빨라짐, 30판 1.73→1.4
   for (const e of s.enemies) {
     if (e.state !== 'live') continue;
     const k = KINDS[e.kind];
@@ -935,7 +935,16 @@ function gameOver() {
   rec.bestStage = Math.max(rec.bestStage, stageNumber());
   save();
   showResult('게임 끝', (best ? '최고 점수! ' : '') + '점수 ' + s.score.toLocaleString('ko-KR') + ' · 판 ' + stageNumber(),
-    [['오락실로', leave], ['다시 하기', () => newGame(false), true]]);
+    [['오락실로', leave], ['처음부터', () => newGame(false)], ['이어하기', continueGame, true]]);
+}
+function continueGame() { // 1.78 (사용자): 이어하기 — 판은 그대로, 점수 0·목숨 처음대로
+  const s0 = state;
+  cleanup();
+  state = {practice: false, index: s0.index, lap: s0.lap, score: 0, lives: TUNE.lives, nextLife: TUNE.extraLife, phase: 'play', paused: false,
+    tutorial: 0, shake: 0, hitstop: 0, letters: Array(6).fill(false), power: {}, skip: 0};
+  el('result').hidden = true; el('pad').hidden = false; el('guide').hidden = true;
+  loadStage(); closeDialog(); updateHud(); syncMusic();
+  toast('이어하기! ' + stageNumber() + '판부터, 점수는 0부터');
 }
 function showResult(title, message, buttons) {
   el('pad').hidden = true; el('result').hidden = false;
