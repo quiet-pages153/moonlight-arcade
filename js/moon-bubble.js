@@ -7,8 +7,8 @@ let ROWS = 20; // 지금 판의 줄 수 (탑 오르기 판은 60)
 // 난이도 숫자는 이 표 한 곳에서만 (단위: 칸, 초)
 const TUNE = {
   run: 6, gravity: 42, jump: 19, fall: 15, coyote: .08, jumpBuffer: .12,
-  shotSpeed: 13, shotTime: .32, floatUp: 1.4, bubbleLife: 9, fireGap: .3, maxBubbles: 14,
-  enemySpeed: 2.2, angryMul: 1.7, lapMul: .2, stageMul: .025, trapTime: 7, trapTimeMin: 4, hurryAt: 45,
+  shotSpeed: 17, shotTime: .26, floatUp: 1.4, bubbleLife: 9, fireGap: .2, fireBuffer: .15, maxBubbles: 14,
+  enemySpeed: 2.2, earlySlow: .85, angryMul: 1.7, lapMul: .2, stageMul: .025, trapTime: 7, trapTimeMin: 4, hurryAt: 45,
   invuln: 2.2, lives: 3, candy: 500, candyMax: 16000, extraLife: 30000,
   orbSpeed: 5, shotR: .5, trapR: .8, chaserAt: 70, letterGap: 9, specialGap: 12, itemAt: 12, itemLife: 12 // 버블 크기: 사용자 선택 '키운 것' (2026-12-14)
 };
@@ -47,19 +47,19 @@ const themeOf = s => THEMES[s.practice ? 0 : Math.floor(s.index/10) % THEMES.len
 const WINDS = [0, 0, 1, -1, 0, -1, 1, 1, -1, 0];
 const L = s => s.trim().split(/\s+/);
 const LEVELS = [ // 30판 (2026-12-14 새로 짬): 판마다 다른 모양, 4판마다 대장, 5·10·15·25판은 화면 3개 높이 탑 오르기 (꼭대기 O = 달)
-L(`####....#### #..........# #..........# #....G.....# #...####...# #..........# #.J......J.# ####....#### #..........# #.....J....# #..######..# #..........# #.G......G.# ####....#### #..........# #..........# #...####...# #..........# #.P........# ####....####`),
-L(`####....#### #..........# #..........# #..#....#..# #..#.JJ.#..# #.########.# #..........# #..........# #G........G# ###..##..### #..........# #...J..J...# #..##..##..# #..........# #..........# #.G......G.# ####.##.#### #..........# #.P........# ####....####`),
-L(`####....#### #..........# #..........# #.N.....G..# ###..##.##.# #..........# #..........# #...G..J...# #..##.###..# #..........# #F.......N.# ###..##..### #..........# #..........# #...J..G...# #.###..###.# #..........# #..........# #.P........# ####....####`),
+L(`####....#### #..........# #..........# #..........# #...####...# #..........# #........J.# ####....#### #..........# #.....J....# #..######..# #..........# #........G.# ####....#### #..........# #..........# #...####...# #..........# #.P........# ####....####`),
+L(`####....#### #..........# #..........# #..#....#..# #..#..J.#..# #.########.# #..........# #..........# #.........G# ###..##..### #..........# #......J...# #..##..##..# #..........# #..........# #........G.# ####.##.#### #..........# #.P........# ####....####`),
+L(`####....#### #..........# #..........# #.N........# ###..##.##.# #..........# #..........# #......J...# #..##.###..# #..........# #F.........# ###..##..### #..........# #..........# #...J..G...# #.###..###.# #..........# #..........# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #..........# #....M.....# #..........# #..........# #..........# #..........# ##........## #.#......#.# #..#.JN.#..# #...####...# #..........# #..........# #.G......G.# ####....#### #..........# #.P........# ####....####`),
-L(`####....#### #..........# #....O.....# #...####...# #...###....# #..........# #..........# #......##### #..........# #........Y.# #...###....# #..........# #..........# ####.......# #..........# #........S.# #...###....# #..........# #..........# #......##### #..........# #..........# #...###....# #..........# #F.........# ####.......# #..........# #..........# #...###....# #..........# #..........# #......##### #..........# #...N......# #...###....# #..........# #..........# ####.......# #..........# #...G......# #...###....# #..........# #..........# #......##### #..........# #..........# #...###....# #..........# #J.........# ####.......# #..........# #..........# #...###....# #..........# #..........# #......##### #..........# #..........# #.P........# ############`),
-L(`####....#### #..........# #.....###..# #...##.....# #..#....J..# #.#.....#### #.#........# ##...G.....# ##..####...# ##.........# #.#......Y.# #.#..S.....# #..#..####.# #...##..J..# #.....###### #..........# #....F..F..# #...###.#### #.P........# ####....####`),
-L(`####....#### #..........# #..........# #....JJ....# #....##....# #..........# #...G..G...# #...####...# #..........# #.Y......S.# #..######..# #..........# #.N......N.# ###.####.### #..........# #..........# #...F..F...# #..######..# #.P........# ####....####`),
+L(`####....#### #..........# #....O.....# #...####...# #...###....# #..........# #..........# #......##### #..........# #..........# #...###....# #..........# #..........# ####.......# #..........# #........S.# #...###....# #..........# #..........# #......##### #..........# #..........# #...###....# #..........# #F.........# ####.......# #..........# #..........# #...###....# #..........# #..........# #......##### #..........# #...N......# #...###....# #..........# #..........# ####.......# #..........# #...G......# #...###....# #..........# #..........# #......##### #..........# #..........# #...###....# #..........# #J.........# ####.......# #..........# #..........# #...###....# #..........# #..........# #......##### #..........# #..........# #.P........# ############`),
+L(`####....#### #..........# #.....###..# #...##.....# #..#.......# #.#.....#### #.#........# ##...G.....# ##..####...# ##.........# #.#......Y.# #.#..S.....# #..#..####.# #...##..J..# #.....###### #..........# #....F..F..# #...###.#### #.P........# ####....####`),
+L(`####....#### #..........# #..........# #.....J....# #....##....# #..........# #......G...# #...####...# #..........# #.Y......S.# #..######..# #..........# #........N.# ###.####.### #..........# #..........# #...F..F...# #..######..# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #..........# #.....W....# #..........# #..........# #..........# ##........## ###......### ####.JJ.#### #...####...# #..........# #..........# #.G......N.# ###......### ####....#### #..........# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #.S......J.# #.......#### #..........# #....G.....# #...###....# #..........# #.J........# ####.......# #..........# #....N.....# #...###....# #..........# #.......YF.# #......##### #..........# #.P........# ####....####`),
 L(`####....#### #..........# #....O.....# #...####...# ####.##.#### #.#..#...#.# #.#......#.# #.#..#...#.# #.#......#Y# #.#..#...#.# #.#......#.# #.#..#...#.# #.#......#.# ####.##.#### #.#......#S# #.#..#...#.# #.#......#.# #.#..#...#.# #.#......#.# #.#..#...#.# #.#..F...#.# #.#..#...#.# ####.##.#### #.#..#...#.# #.#......#.# #.#..#...#.# #.#..J...#.# #.#..#...#.# #.#......#.# #.#..#...#.# #.#......#.# ####.##.#### #.#..N...#.# #.#..#...#.# #.#......#.# #.#..#...#.# #.#......#.# #.#..#...#.# #.#..G...#.# #.#..#...#.# ####.##.#### #.#..#...#.# #.#......#.# #.#..#...#.# #.#..N...#.# #.#..#...#.# #.#......#.# #.#..#...#.# #.#......#.# ####.##.#### #.#..J...#.# #.#..#...#.# #.#......#.# #.#..#...#.# #.#......#.# #.#..#...#.# #.#......#.# #..........# #.P........# ############`),
 L(`####....#### #..........# #..F....F..# #.##....##.# ##..#..#..## ##...##...## ##.Y....S.## #.#..JJ..#.# #..#.##.#..# #...#..#...# #....##....# #..........# #.G......G.# ####....#### #..........# #....N.....# #..######..# #..........# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #..........# #..M....M..# #..........# #..........# #..........# #..........# #.##....##.# ##..#..#..## ##..#..#..## #..........# #...J..N...# #..######..# #..........# #..G....G..# #..##..##..# #.P........# ####....####`),
-L(`####....#### #..........# #..........# #.J..G...J.# ###.####.### #.#..#...#.# #..........# #.##....##.# #..........# #.Y.##..S..# #..........# #.N..F...N.# #.########.# #..#..#..#.# #..........# #....##....# #J..G..J...# ##..#..#...# #.P........# ####....####`),
+L(`####....#### #..........# #..........# #....G...J.# ###.####.### #.#..#...#.# #..........# #.##....##.# #..........# #.Y.##..S..# #..........# #.N..F...N.# #.########.# #..#..#..#.# #..........# #....##....# #...G..J...# ##..#..#...# #.P........# ####....####`),
 L(`####....#### #..........# #G........G# ###......### #..#....#..# #...#..#...# #...J..J...# #...#..#...# #..#.S..#Y.# ###......### #..........# #..........# #...N..F...# #.########.# #..........# #..........# #..J....J..# #..##..##..# #.P........# ####....####`),
 L(`####....#### #..........# #....O.....# #...####...# #......##..# #..........# #..........# #.##.......# #..........# #.Y........# #.....##...# #..........# #..........# #........### #..........# #.........S# #....##....# #..........# #..........# ###........# #..........# #..........# #......##..# #..........# #..F.......# #.##.......# #..........# #..........# #.....##...# #..........# #..........# #........### #..........# #....N.....# #....##....# #..........# #..........# ###........# #..........# #.......G..# #......##..# #..........# #..........# #.##.......# #..........# #..........# #.....##...# #..........# #........J.# #........### #..........# #..........# #....##....# #..........# #..........# ###........# #..........# #..........# #.P........# ############`),
 L(`####....#### #..........# #..........# #..........# #...M..W...# #..........# #..........# #..........# #..........# ###......### #....##....# #...####...# #..........# #.J......J.# ####....#### #..........# #....NN....# #...####...# #.P........# ####....####`),
@@ -75,7 +75,7 @@ L(`####....#### #..........# #....O.....# #...####...# #.##....##.# #..........#
 L(`####....#### #..........# #.J...N....# ####.###.#.# #..#...#.#.# #..#...#.#.# #S.#...#.#Y# ####.....#.# #........#.# #......##..# #.G..F.....# #######....# #..........# #......N.J.# #.....###### #..........# #..F.......# #..###..##.# #.P........# ####....####`),
 L(`####....#### #..........# #.S..GG..Y.# #....##....# #...#..#...# #..#....#..# #.#..JJ..#.# ##..####..## #.#......#.# #..#....#..# #...#..#...# #....##....# #..........# #.N......N.# ###..##..### #..........# #....FF....# #...####...# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #..........# #.M.....Z..# #..........# #..........# #..........# #......###.# #...J......# #..###.....# #.......N..# #......###.# #...F......# #..###.....# #..........# #..J....J..# #..##...#### #.P........# ####....####`),
-L(`####....#### #..........# #..G...G...# ##.#.#.#.#.# ############ #..........# #.S..Y...S.# #...##.....# #J.F...F.J.# ##.#.#.#.#.# ############ #..........# #..N....N..# #.##.##.##.# #..........# #J...J....J# ###..##..### #..........# #.P........# ####....####`),
+L(`####....#### #..........# #..G...G...# ##.#.#.#.#.# ############ #..........# #.S..Y...S.# #...##.....# #..F...F...# ##.#.#.#.#.# ############ #..........# #..N....N..# #.##.##.##.# #..........# #....J....J# ###..##..### #..........# #.P........# ####....####`),
 L(`####....#### #..........# #..........# #..........# #.....Q....# #..........# #..........# #..........# #..........# #..........# #...####...# #...#..#...# #.B......B.# ####....#### #..........# #..J....J..# #.###..###.# #..........# #.P........# ####....####`)
 ];
 const PRACTICE = L(`############ #..........# #..........# #..........# #..........# #..........# #..........# #..........# #..........# #..........#
@@ -135,7 +135,7 @@ main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
 #bub-pad button::after{content:'';position:absolute;inset:-12px;border-radius:50%}
 #bub-pad button.on{transform:scale(.92);background:#6b49a8;border-color:#fff}
 #bub-move{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 198px*var(--k,1));touch-action:none;z-index:1}
-#bub-stick{position:absolute;left:var(--sx,calc(108px*var(--k,1)));top:var(--sy,59px);width:calc(112px*var(--k,1));height:calc(112px*var(--k,1));transform:translate(-50%,-50%);border-radius:50%;border:3px solid transparent;background:transparent;pointer-events:none}#bub-move.held #bub-stick{border-color:#ffffff70;background:#00000045}
+#bub-stick{position:absolute;left:var(--sx,calc(78px*var(--k,1)));top:var(--sy,59px);width:calc(112px*var(--k,1));height:calc(112px*var(--k,1));transform:translate(-50%,-50%);border-radius:50%;border:3px solid transparent;background:transparent;pointer-events:none}#bub-move.held #bub-stick{border-color:#ffffff70;background:#00000045}
 #bub-stick span{position:absolute;top:50%;transform:translateY(-50%);font-size:20px;font-weight:900;color:#fff}#bub-left{left:2px}#bub-right{right:2px}#bub-move.held #bub-stick span{opacity:0}#bub-stick span.bub-target{animation:bub-arrow .6s ease-in-out infinite alternate}@keyframes bub-arrow{to{color:#ffe094;transform:translateY(-50%) scale(1.35)}}
 #bub-knob{position:absolute;left:50%;top:50%;width:calc(48px*var(--k,1));height:calc(48px*var(--k,1));margin:calc(-24px*var(--k,1)) 0 0 calc(-24px*var(--k,1));border-radius:50%;background:#ffe094;box-shadow:0 0 14px #ffd36b90;transform:translateX(var(--kx,0px))}
 #bub-dock{position:absolute;right:calc(6px*var(--k,1));top:calc(22px - 12px*var(--k,1));width:calc(192px*var(--k,1));height:calc(106px*var(--k,1));border-radius:calc(53px*var(--k,1));background:#1d0e3ae0;border:3px solid #8a64c8;box-sizing:border-box;box-shadow:0 4px 12px #0008;pointer-events:none}@media (max-height:700px){#bub-dock{top:calc(14px - 12px*var(--k,1))}}@media (max-height:700px) and (pointer:coarse){#bub-rec{bottom:max(4px,env(safe-area-inset-bottom))}}#bub-pad #bub-jump{right:calc(16px*var(--k,1));top:22px;width:calc(82px*var(--k,1));height:calc(82px*var(--k,1));background:#cdb0ff;border-color:#f3ebff;box-shadow:0 0 16px #cdb0ff70}#bub-pad #bub-jump svg{display:block;margin:auto;width:calc(46px*var(--k,1));height:calc(46px*var(--k,1));pointer-events:none}#bub-pad #bub-jump.on{background:#e4d4ff;border-color:#fff}
@@ -159,7 +159,7 @@ main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
 #bub-overlay{position:absolute;inset:0;z-index:6;background:#10071dc9;display:grid;place-items:center;padding:16px}
 #bub-card{width:min(100%,290px)}
 #bub-card p{font-size:14px}
-#bub-toast{position:absolute;left:50%;top:96px;transform:translateX(-50%);z-index:4;max-width:94%;width:max-content;padding:8px 14px;border-radius:18px;background:#2a1240;border:2px solid #ffdc74;font-size:15px;font-weight:800;text-align:center;box-shadow:0 6px 18px #000a;pointer-events:none;animation:bub-toast 2.4s both}
+#bub-toast{position:absolute;left:50%;bottom:calc(var(--ctrl,184px) + 6px);transform:translateX(-50%);z-index:4;max-width:94%;width:max-content;padding:8px 14px;border-radius:18px;background:#2a1240;border:2px solid #ffdc74;font-size:15px;font-weight:800;text-align:center;box-shadow:0 6px 18px #000a;pointer-events:none;animation:bub-toast 1.8s both}
 @keyframes bub-toast{0%{opacity:0;transform:translate(-50%,-8px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 #bub-flash{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff6cf 0,#ffd36bcc 30%,#ffd36b00 70%);animation:bub-flash .6s ease-out both}
 @keyframes bub-flash{0%{opacity:0}15%{opacity:.9}100%{opacity:0}}
@@ -304,7 +304,7 @@ let state = null, frame = 0, last = 0, acc = 0;
 const keys = {left: false, right: false, jump: false, fire: false};
 const touch = {left: false, right: false, jump: false, fire: false};
 const held = k => keys[k] || touch[k];
-let jumpQueued = 0;
+let jumpQueued = 0, fireQueued = 0;
 let view = {W: 390, H: 844, t: 32, ox: 0, oy: 0, dpr: 1};
 let bgLayer = null;
 
@@ -477,12 +477,13 @@ function step(dt) {
     p.land = Math.max(0, p.land - dt);
     p.inv = Math.max(0, p.inv - dt);
     p.fireCd -= dt;
-    if (held('fire') && p.fireCd <= 0) shoot();
+    fireQueued = Math.max(0, fireQueued - dt);
+    if ((held('fire') || fireQueued > 0) && p.fireCd <= 0) { shoot(); fireQueued = 0; } // 톡 쳐도, 쉬는 중에 눌러도 놓치지 않음
     if (s.tutorial === 1 && p.moved > 1.5) teach(2);
   }
 
   // 악당
-  const lapMul = 1 + s.lap*TUNE.lapMul + s.index*TUNE.stageMul; // 판이 올라갈수록 조금씩 빨라짐
+  const lapMul = (1 + s.lap*TUNE.lapMul + s.index*TUNE.stageMul)*(s.lap === 0 && s.index < 3 ? TUNE.earlySlow : 1); // 판이 올라갈수록 조금씩 빨라짐, 1~3판은 느리게
   for (const e of s.enemies) {
     if (e.state !== 'live') continue;
     const k = KINDS[e.kind];
@@ -695,7 +696,7 @@ function bossStep(e, sp, dt) {
     note(140, 0, .25, .1, 'triangle', 90);
   }
 }
-// ---------- 원조식 재미 요소: 글자 거품·특수 거품·아이템·바람·그림자 마법사 ----------
+// ---------- 원조식 재미 요소: 글자 거품·특수 거품·아이템·바람·그림자 유령 ----------
 function stepExtras(dt, lv, p) {
   const s = state;
   if (s.practice) return;
@@ -719,7 +720,7 @@ function stepExtras(dt, lv, p) {
     if (s.itemT > 0) { s.itemT -= dt; if (s.itemT <= 0) spawnItem(lv); }
     if (!s.chaser && s.t > TUNE.chaserAt) {
       s.chaser = {x: COLS/2, y: 1.5, sp: 1.3};
-      toast('그림자 마법사가 나타났어요! 빨리 끝내요'); sfx.chaser();
+      toast('그림자 유령이 나타났어요! 빨리 끝내요'); sfx.chaser();
     }
   }
   if (s.chaser) {
@@ -1034,7 +1035,7 @@ function draw() {
     ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = Math.max(6, t*.3); ctx.stroke();
     ctx.strokeStyle = '#fff8c8'; ctx.lineWidth = Math.max(2, t*.1); ctx.stroke();
   }
-  // 그림자 마법사 (무적 추격자)
+  // 그림자 유령 (무적 추격자)
   if (s.chaser) sprite(tint('boss', 'rgba(35,8,55,.8)'), s.chaser.x, s.chaser.y + .95, 1.9, s.player.x > s.chaser.x, .95);
   // 토끼
   const p = s.player;
@@ -1167,7 +1168,7 @@ function pause() {
 }
 function toast(text) {
   const n = el('toast'); n.hidden = true; n.textContent = text; void n.offsetWidth; n.hidden = false;
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => { n.hidden = true; }, 2400);
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => { n.hidden = true; }, 1800);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state && !shell.hidden) pause(); });
 el('back').onclick = leave; el('pause').onclick = pause;
@@ -1181,9 +1182,10 @@ function coverAt(x, y) {
   return o;
 }
 function syncActs() {
-  const wasJump = touch.jump;
+  const wasJump = touch.jump, wasFire = touch.fire;
   for (const n of ['fire', 'jump']) { touch[n] = [...acts.values()].some(a => a[n]); el(n).classList.toggle('on', touch[n]); }
   if (touch.jump && !wasJump) jumpQueued = TUNE.jumpBuffer; // 누르는 순간 바로 점프
+  if (touch.fire && !wasFire) fireQueued = TUNE.fireBuffer;
 }
 for (const n of ['fire', 'jump']) {
   const b = el(n);
@@ -1191,25 +1193,33 @@ for (const n of ['fire', 'jump']) {
   b.addEventListener('pointermove', e => { if (acts.has(e.pointerId)) { acts.set(e.pointerId, coverAt(e.clientX, e.clientY)); syncActs(); } });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, e => { if (acts.delete(e.pointerId)) syncActs(); });
 }
-// ◀ ▶는 한 판(구역)으로: 손가락을 떼지 않고 미끄러져도 방향이 바뀜
+// 방향키: 쉬는 자리(◀●▶) 근처를 누르면 그 자리가 가운데 → ◀ 쪽을 톡 치면 바로 왼쪽.
+// 그 밖을 누르면 누른 곳에 생김. 살짝만 밀어도 몸이 돌고, 조금 더 밀면 걸음. 멀리 밀면 받침이 손가락을 따라옴.
 const pad = el('move'), stick = el('stick');
-let moveId = null, ox = 0;
-// 닿은 곳에 조이스틱이 생김: 누른 자리에서 좌우로 밀면 걸음. 멀리 밀면 받침이 손가락을 따라와 바로 반대로 꺾기 쉬움.
+let moveId = null, ox = 0, padK = 1;
 function moveFrom(e) {
-  const k = parseFloat(getComputedStyle(shell).getPropertyValue('--k')) || 1, R = 34*k, dead = 9*k;
+  const R = 34*padK, dead = 6*padK, turn = 2.5*padK;
   let dx = e.clientX - ox;
   if (Math.abs(dx) > R) { ox += dx - Math.sign(dx)*R; dx = Math.sign(dx)*R; stick.style.setProperty('--sx', (ox - pad.getBoundingClientRect().left) + 'px'); }
   stick.style.setProperty('--kx', dx + 'px');
   const right = dx > dead, left = dx < -dead;
+  if (Math.abs(dx) > turn && state?.player && state.player.dead <= 0) state.player.face = Math.sign(dx);
   touch.left = left; touch.right = right;
   el('left').classList.toggle('on', left); el('right').classList.toggle('on', right);
 }
 pad.addEventListener('pointerdown', e => {
   e.preventDefault(); if (moveId !== null) return;
   moveId = e.pointerId; pad.setPointerCapture?.(e.pointerId);
-  const r = pad.getBoundingClientRect(); ox = e.clientX;
-  stick.style.setProperty('--sx', (e.clientX - r.left) + 'px');
-  stick.style.setProperty('--sy', Math.max(40, Math.min(r.height - 44, e.clientY - r.top)) + 'px');
+  padK = parseFloat(getComputedStyle(shell).getPropertyValue('--k')) || 1;
+  const r = pad.getBoundingClientRect(), sr = stick.getBoundingClientRect();
+  const cx = sr.left + sr.width/2, cy = sr.top + sr.height/2;
+  if (Math.abs(e.clientX - cx) < sr.width*.75 && Math.abs(e.clientY - cy) < sr.height*.75) {
+    ox = cx; // 쉬는 자리 그대로: 누른 쪽으로 바로
+  } else {
+    ox = e.clientX;
+    stick.style.setProperty('--sx', (e.clientX - r.left) + 'px');
+    stick.style.setProperty('--sy', Math.max(40, Math.min(r.height - 44, e.clientY - r.top)) + 'px');
+  }
   pad.classList.add('held'); moveFrom(e);
 });
 pad.addEventListener('pointermove', e => { if (e.pointerId === moveId) moveFrom(e); });
@@ -1237,6 +1247,7 @@ shell.addEventListener('keydown', e => {
   if (!name || !el('overlay').hidden || e.target.closest?.('button') && key === ' ') return;
   e.preventDefault();
   if (name === 'jump' && !e.repeat) jumpQueued = TUNE.jumpBuffer;
+  if (name === 'fire' && !e.repeat) fireQueued = TUNE.fireBuffer;
   keys[name] = true;
 });
 shell.addEventListener('keyup', e => { const name = KEYMAP[e.key.toLowerCase()]; if (name) keys[name] = false; });
