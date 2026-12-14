@@ -114,6 +114,7 @@ style.textContent = `
 #bub-game,#bub-game *{box-sizing:border-box}
 #bub-game[hidden],#bub-game [hidden]{display:none!important}
 main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
+#bub-game,#bub-game *{-webkit-tap-highlight-color:transparent}#bub-pad button:focus,#bub-pad button:focus-visible,#bub-move:focus{outline:none}
 #bub-game{position:relative;height:100%;overflow:hidden;background:#140a2a;color:#fff;font:750 16px/1.3 system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #bub-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #bub-hud{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));display:flex;gap:5px;align-items:center;z-index:3}
@@ -828,11 +829,14 @@ function getLetter(b) {
   const s = state;
   s.letters[b.letter] = true; sfx.letter(b.letter); burst(b.x, b.y, '#ffe9a0', 16, true);
   bigPop(WORD[b.letter] + '!', b.x, b.y); updateWord();
-  if (s.letters.every(Boolean) && !s.cleared && !s.wordDone) {
+  if (s.letters.every(Boolean) && !s.wordDone) { // 판이 끝나는 중에 마지막 글자를 먹어도 목숨은 꼭 늘림
     s.wordDone = true; s.lives++; sfx.life(); updateHud();
-    toast('달토끼버블건 완성! ♥ 하나 더, 다음 판으로!');
-    for (const e of s.enemies) e.state = 'dead';
-    s.bubbles.forEach(o => { o.dead = true; o.trapped = null; });
+    bigPop('♥ +1', s.player.x, s.player.y - 1.6);
+    if (!s.cleared) {
+      toast('달토끼버블건 완성! ♥ 하나 더, 다음 판으로!');
+      for (const e of s.enemies) e.state = 'dead';
+      s.bubbles.forEach(o => { o.dead = true; o.trapped = null; });
+    } else toast('달토끼버블건 완성! ♥ 하나 더!');
   }
 }
 function trapLimit() { const s = state; return Math.max(TUNE.trapTimeMin, TUNE.trapTime - s.lap - s.index*.15)*(s.hurried ? .6 : 1); }
