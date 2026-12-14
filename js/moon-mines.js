@@ -151,6 +151,8 @@ main:has(#mm-game:not([hidden])){width:100%;border-inline:0}
 #mm-result[hidden],#mm-modes[hidden],#mm-hint[hidden]{display:none}
 #mm-result h2{font-size:18px;margin:0}
 #mm-result p{margin:0;min-height:0;font-size:14px;font-weight:700}
+#mm-rrec{flex-basis:100%;margin:-8px 0 0;font-size:14px;font-weight:800;color:#e8dcff}
+#mm-rrec[hidden]{display:none}
 #mm-ractions{flex-basis:100%;display:flex;gap:6px}#mm-ractions button{flex:1}
 #mm-ractions button{margin:0;min-height:38px;padding:0 6px;font-weight:800}
 #mm-ractions button.primary{background:#ffe094;color:#241639;border-color:#ffe094}
@@ -183,7 +185,7 @@ shell.innerHTML = `<div id="mm-stage"><div id="mm-top"><button id="mm-back" aria
 <div id="mm-guide" class="panel" hidden><button id="mm-skip">건너뛰기</button><span id="mm-instruction" aria-live="polite"></span><button id="mm-next" hidden>다음</button></div>
 <div id="mm-space"><div id="mm-board" tabindex="0" role="group" aria-label="밤하늘 판"></div><div id="mm-toast" role="status" hidden></div></div>
 <div id="mm-hint">숫자 = 둘레 8칸에 숨은 <b>먹구름</b> 수. 먹구름을 다 피해 칸을 다 열면 <b>별자리</b>가 밝아져요. <span id="mm-hold">길게 누르면 먹구름 표시</span></div>
-<div id="mm-modes"><button id="mm-open">✦ 칸 열기</button><label id="mm-marklbl" for="mm-mark">먹구름 표시</label><button id="mm-mark" aria-label="먹구름 표시"></button></div><div id="mm-result" class="panel" hidden><h2 id="mm-rtitle"></h2><p id="mm-rmsg"></p><div id="mm-ractions"></div></div></div>
+<div id="mm-modes"><button id="mm-open">✦ 칸 열기</button><label id="mm-marklbl" for="mm-mark">먹구름 표시</label><button id="mm-mark" aria-label="먹구름 표시"></button></div><div id="mm-result" class="panel" hidden><h2 id="mm-rtitle"></h2><p id="mm-rmsg"></p><p id="mm-rrec" hidden></p><div id="mm-ractions"></div></div></div>
 <div id="mm-diff" hidden role="dialog" aria-modal="true" aria-labelledby="mm-diff-title"><div class="difficultyPanel"><h2 id="mm-diff-title">난이도 선택</h2><div class="difficultyOptions"><button class="tile" data-diff="easy">쉬움</button><button class="tile" data-diff="normal">보통</button><button class="tile" data-diff="hard">어려움</button></div><button class="mm-plain" data-diff="back">돌아가기</button></div></div><div id="mm-overlay" hidden><div id="mm-card" class="panel" role="dialog" aria-modal="true" aria-labelledby="mm-heading"><h2 id="mm-heading"></h2><p id="mm-message"></p><div id="mm-actions"></div></div></div>`;
 document.querySelector('main').append(shell);
 const el = name => shell.querySelector('#mm-' + name);
@@ -273,6 +275,10 @@ function dialog(title, message, buttons) {
 function showResult(title, message, buttons) {
   el('hint').hidden = el('modes').hidden = true; el('result').hidden = false;
   el('rtitle').textContent = title; el('rmsg').textContent = message;
+  // 이 난이도의 기록 한 줄 (사용자 요청 2026-12-14: 게임 안에서도 기록 보기). 연습 판에는 안 보임.
+  const rec = el('rrec'), r = records.byDifficulty[state.difficulty];
+  rec.hidden = !!state.tutorial || !r;
+  if (!rec.hidden) rec.textContent = DIFF[state.difficulty].name+' 기록 · 최단 '+(r.bestTime===null?'—':format(r.bestTime))+' · 최고 연속 '+(r.bestStreak||0)+'판';
   const actions = el('ractions'); actions.replaceChildren();
   for (const [label, fn, primary] of [...buttons].sort((a,b)=>!!b[2]-!!a[2])) {
     const b = document.createElement('button');
