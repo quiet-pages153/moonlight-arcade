@@ -95,6 +95,7 @@ if(online){
 }
 const blocksRecordKey='moonlight-starlight-blocks-v1';
 const minesRecordKey='moonlight-mines-v1';
+const bubbleRecordKey='moonlight-bubble-v1';
 const homeCardKey='moonlight-arcade.home-card';
 const gameCards=[...document.querySelectorAll('[data-game]')];
 function readBlocksRecord(){
@@ -108,10 +109,12 @@ function refreshHomeRecords(){
   const rabbit=recordGame==='rabbit';
   const blocks=recordGame==='blocks';
   const mines=recordGame==='mines';
+  const bubble=recordGame==='bubble';
   get('home-rabbit-records').hidden=!rabbit;
   get('home-block-records').hidden=!blocks;
   get('home-mines-records').hidden=!mines;
-  get('home-pending-records').hidden=rabbit||blocks||mines;
+  get('home-bubble-records').hidden=!bubble;
+  get('home-pending-records').hidden=rabbit||blocks||mines||bubble;
   get('album').hidden=!rabbit;
   if(!rabbit){
     get('collection').hidden=true;
@@ -128,6 +131,12 @@ function refreshHomeRecords(){
     const seconds=String(Math.floor(tenths/10)%60).padStart(2,'0');
     get('home-block-time').textContent=bestTime===null?'—':minutes+':'+seconds+'.'+tenths%10;
     get('home-block-wins').textContent=Number(wins).toLocaleString('ko-KR')+'회';
+  }
+  if(bubble){
+    let saved={};
+    try { saved=JSON.parse(localStorage.getItem(bubbleRecordKey))||{}; } catch {}
+    get('home-bubble-score').textContent=Number(saved.bestScore||0).toLocaleString('ko-KR');
+    get('home-bubble-stage').textContent=Number(saved.bestStage||0).toLocaleString('ko-KR');
   }
   if(mines){
     let saved={};
