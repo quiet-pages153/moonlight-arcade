@@ -4,10 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
 window.MOONLIGHT_VERSION={
-  "version": "1.73",
+  "version": "1.74",
   "date": "2026-12-14",
   "notes": [
-    "슈팅 화면 꽉 차게(비율 그대로), 개구리 점프 뺌, 버블건 글자 다 모으면 목숨 꼭 늘어남"
+    "별빛 블록: 판 중간에 곡이 안 바뀜, 쉬움·보통·어려움마다 주제곡"
   ]
 };
 </script>
@@ -5311,7 +5311,9 @@ const musicTracks = [
 ];
 const musicVolume = .25;
 let musicPlayers = [], musicIndex = -1, musicFade = 0;
-const musicTrackFor = level => musicTracks.reduce((found,track,i) => level >= track.from ? i : found,0);
+// 1.74 (사용자): 판 중간에 곡이 바뀌면 깜짝 놀람 → 한 판 내내 같은 곡. 어려움 = 원래 곡, 보통 = Amusement park Stage, 쉬움 = Joyfully
+const musicByDifficulty = {hard:0, normal:1, easy:2};
+const musicTrackFor = () => musicByDifficulty[state?.difficulty] ?? 0;
 function musicPlayer(i) {
   if (!musicPlayers[i]) {
     const player = new Audio(musicTracks[i].src);

@@ -123,7 +123,9 @@ const musicTracks = [
 ];
 const musicVolume = .25;
 let musicPlayers = [], musicIndex = -1, musicFade = 0;
-const musicTrackFor = level => musicTracks.reduce((found,track,i) => level >= track.from ? i : found,0);
+// 1.74 (사용자): 판 중간에 곡이 바뀌면 깜짝 놀람 → 한 판 내내 같은 곡. 어려움 = 원래 곡, 보통 = Amusement park Stage, 쉬움 = Joyfully
+const musicByDifficulty = {hard:0, normal:1, easy:2};
+const musicTrackFor = () => musicByDifficulty[state?.difficulty] ?? 0;
 function musicPlayer(i) {
   if (!musicPlayers[i]) {
     const player = new Audio(musicTracks[i].src);
