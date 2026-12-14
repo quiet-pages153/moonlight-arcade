@@ -740,7 +740,7 @@ function stepExtras(dt, lv, p) {
     if (s.itemT > 0) { s.itemT -= dt; if (s.itemT <= 0) spawnItem(lv); }
     if (s.heartT > 0) { s.heartT -= dt; if (s.heartT <= 0) { // 처음(4판 1바퀴)은 천천히·오래
       const easy = s.index === 3 && !s.lap; // 바닥에서 나오면 토끼가 바로 먹어 버림 → 천장 근처에 나타나 떠다니다 사라짐
-      spawnFloater({heart: true, y: (s.cam || 0) + 3.1, vy: 0, rise: .01, life: easy ? 11 : 7, r: .72}); // 글자 줄 아래 높이에 머묾
+      spawnFloater({heart: true, y: (s.cam || 0) + 3.1, vy: 0, rise: .01, life: easy ? 11 : 7, r: .6}); // 글자 줄 아래 높이에 머묾
       toast('♥ 하트 거품이 위에 나타났어요! 곧 사라져요'); note(784, 0, .12, .1, 'triangle'); note(1046, .1, .18, .1, 'triangle');
     } }
     if (!s.chaser && s.t > TUNE.chaserAt) {
@@ -1105,16 +1105,29 @@ function draw() {
     const r = b.r*t*(1 + (b.phase === 'shot' ? Math.min(0, b.t*3 - .4) : 0));
     const x = X(b.x), y = Y(b.y);
     if (b.special && ready(IMG['sp-' + b.special])) { const z = r*2.3; ctx.drawImage(IMG['sp-' + b.special], x - z/2, y - z/2, z, z); continue; }
-    if (b.heart) {
-      const left = b.life - b.t, pulse = 1 + Math.sin(b.t*(left < 2 ? 22 : 7))*.08;
+    if (b.heart) { // 1.77 (사용자): 투명 거품 안에 작은 하트 + 반짝이, 크기 줄임
+      const left = b.life - b.t;
       if (left < 2 && Math.sin(b.t*22) < -.4) continue;
-      const g3 = ctx.createRadialGradient(x - r*.3, y - r*.3, r*.1, x, y, r*pulse);
-      g3.addColorStop(0, '#fff0f8'); g3.addColorStop(.6, '#ff9fd6'); g3.addColorStop(1, '#e0479a');
-      ctx.fillStyle = g3; ctx.beginPath(); ctx.arc(x, y, r*pulse, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(3, t*.1); ctx.stroke();
-      ctx.font = '900 ' + Math.round(r*1.3) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4; ctx.strokeStyle = '#7a1048'; ctx.strokeText('♥', x, y + 2); ctx.fillStyle = '#ff2d7a'; ctx.fillText('♥', x, y + 2);
-      continue;
+      const hs = r*.68, hy = y + Math.sin(b.t*3)*r*.06;
+      ctx.save(); ctx.translate(x, hy); ctx.rotate(Math.sin(b.t*2.2)*.12);
+      const hg = ctx.createLinearGradient(0, -hs, 0, hs);
+      hg.addColorStop(0, '#ff9fcf'); hg.addColorStop(1, '#f0307e');
+      ctx.fillStyle = hg; ctx.beginPath();
+      ctx.moveTo(0, hs*.75); ctx.bezierCurveTo(-hs*1.25, -hs*.05, -hs*.62, -hs*1.05, 0, -hs*.42);
+      ctx.bezierCurveTo(hs*.62, -hs*1.05, hs*1.25, -hs*.05, 0, hs*.75); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.ellipse(-hs*.42, -hs*.42, hs*.2, hs*.12, -.6, 0, 7); ctx.fill();
+      ctx.restore();
+      const twinkle = (sx, sy, z, ph, col) => { // 네 갈래 반짝이: 커졌다 작아짐
+        const k = Math.max(0, Math.sin(b.t*4.5 + ph)); if (k < .05) return; const q = z*k;
+        ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sx, sy - q); ctx.lineTo(sx + q*.22, sy - q*.22); ctx.lineTo(sx + q, sy); ctx.lineTo(sx + q*.22, sy + q*.22);
+        ctx.lineTo(sx, sy + q); ctx.lineTo(sx - q*.22, sy + q*.22); ctx.lineTo(sx - q, sy); ctx.lineTo(sx - q*.22, sy - q*.22); ctx.closePath(); ctx.fill();
+      };
+      twinkle(x + r*.5, hy - r*.5, r*.5, 0, '#fff');
+      twinkle(x - r*.58, hy + r*.22, r*.36, 2.1, '#ffe9a0');
+      twinkle(x + r*.4, hy + r*.55, r*.3, 4.2, '#fff');
+      twinkle(x + r*1.15, hy - r*.8, r*.48, 1.2, '#ffe9a0'); // 거품 바깥 반짝
+      twinkle(x - r*1.1, hy - r*.65, r*.36, 3.3, '#fff');
+      // 아래로 내려가 보통 거품(투명)을 위에 덧그림
     }
     if (b.letter != null) { // 글자 거품: 무지개 거품 + 큰 글자
       const g2 = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
