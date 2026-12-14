@@ -134,16 +134,16 @@ main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
 #bub-pad button{position:absolute;border-radius:50%;border:3px solid #d8c4ff;background:#3c2560b8;font-weight:900;font-size:16px;padding:0;touch-action:none;box-shadow:0 4px 10px #0007}
 #bub-pad button::after{content:'';position:absolute;inset:-12px;border-radius:50%}
 #bub-pad button.on{transform:scale(.92);background:#6b49a8;border-color:#fff}
-#bub-move{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 192px*var(--k,1));touch-action:none;z-index:1}
+#bub-move{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 198px*var(--k,1));touch-action:none;z-index:1}
 #bub-stick{position:absolute;left:var(--sx,calc(108px*var(--k,1)));top:var(--sy,59px);width:calc(112px*var(--k,1));height:calc(112px*var(--k,1));transform:translate(-50%,-50%);border-radius:50%;border:3px solid transparent;background:transparent;pointer-events:none}#bub-move.held #bub-stick{border-color:#ffffff70;background:#00000045}
 #bub-stick span{position:absolute;top:50%;transform:translateY(-50%);font-size:20px;font-weight:900;color:#fff}#bub-left{left:2px}#bub-right{right:2px}#bub-move.held #bub-stick span{opacity:0}#bub-stick span.bub-target{animation:bub-arrow .6s ease-in-out infinite alternate}@keyframes bub-arrow{to{color:#ffe094;transform:translateY(-50%) scale(1.35)}}
 #bub-knob{position:absolute;left:50%;top:50%;width:calc(48px*var(--k,1));height:calc(48px*var(--k,1));margin:calc(-24px*var(--k,1)) 0 0 calc(-24px*var(--k,1));border-radius:50%;background:#ffe094;box-shadow:0 0 14px #ffd36b90;transform:translateX(var(--kx,0px))}
-#bub-jump{right:calc(118px*var(--k,1));top:30px;width:calc(64px*var(--k,1));height:calc(64px*var(--k,1))}
-#bub-pad #bub-fire{right:calc(22px*var(--k,1));top:18px;width:calc(82px*var(--k,1));height:calc(82px*var(--k,1));background:#ffe094!important;color:#2a1240;font-size:17px;border-color:#fff6cf!important;box-shadow:0 0 16px #ffd36b90!important}
+#bub-dock{position:absolute;right:calc(6px*var(--k,1));top:calc(22px - 12px*var(--k,1));width:calc(192px*var(--k,1));height:calc(106px*var(--k,1));border-radius:calc(53px*var(--k,1));background:#1d0e3ae0;border:3px solid #8a64c8;box-sizing:border-box;box-shadow:0 4px 12px #0008;pointer-events:none}@media (max-height:700px){#bub-dock{top:calc(14px - 12px*var(--k,1))}}@media (max-height:700px) and (pointer:coarse){#bub-rec{bottom:max(4px,env(safe-area-inset-bottom))}}#bub-pad #bub-jump{right:calc(16px*var(--k,1));top:22px;width:calc(82px*var(--k,1));height:calc(82px*var(--k,1));background:#cdb0ff;border-color:#f3ebff;box-shadow:0 0 16px #cdb0ff70}#bub-pad #bub-jump svg{display:block;margin:auto;width:calc(46px*var(--k,1));height:calc(46px*var(--k,1));pointer-events:none}#bub-pad #bub-jump.on{background:#e4d4ff;border-color:#fff}
+#bub-pad #bub-fire{right:calc(104px*var(--k,1));top:22px;width:calc(82px*var(--k,1));height:calc(82px*var(--k,1));background:#ffe094!important;color:#2a1240;font-size:17px;border-color:#fff6cf!important;box-shadow:0 0 16px #ffd36b90!important}
 #bub-fire.on{background:#fff2c0!important}
 #bub-keys{position:absolute;left:0;right:0;bottom:max(4px,env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#e9dcff;pointer-events:none}
 @media (pointer:coarse){#bub-keys{display:none}}
-@media (max-height:700px){#bub-game{--ctrl:140px;--sy:52px}#bub-jump{top:24px}#bub-pad #bub-fire{top:14px}}
+@media (max-height:700px){#bub-game{--ctrl:140px;--sy:52px}#bub-pad #bub-jump,#bub-pad #bub-fire{top:14px}}
 #bub-guide{position:absolute;left:10px;right:10px;top:84px;z-index:4;width:auto;box-sizing:border-box;max-width:none;padding:8px 10px;text-align:left;font:800 16px/1.4 system-ui,sans-serif;display:flow-root}
 #bub-game #bub-skip{float:right;margin:0 0 3px 6px;font-size:14px;padding:0 10px;height:32px;border-radius:16px;border:2px solid #b994f0;background:#3c2560}
 #bub-game #bub-pad button.bub-target{animation:bub-pulse .8s ease-in-out infinite alternate}
@@ -173,7 +173,7 @@ shell.innerHTML = `<canvas id="bub-canvas"></canvas>
 <div id="bub-hud"><button id="bub-back" aria-label="오락실로">❮</button><span class="bub-pill">판 <b id="bub-stage">1</b></span><span class="bub-pill"><i class="bub-lb">점수 </i><b id="bub-score">0</b></span><span class="bub-pill">♥ <b id="bub-lives">3</b></span><button id="bub-pause" aria-label="일시정지">Ⅱ</button></div>
 <div id="bub-word" aria-label="모은 글자">${[...WORD].map(c => '<span>' + c + '</span>').join('')}</div>
 <div id="bub-guide" class="panel" hidden><button id="bub-skip">건너뛰기</button><span id="bub-instruction" aria-live="polite"></span></div>
-<div id="bub-pad"><div id="bub-move" aria-label="좌우 이동: 누른 곳에서 좌우로 밀기"><div id="bub-stick"><span id="bub-left">◀</span><i id="bub-knob"></i><span id="bub-right">▶</span></div></div><button id="bub-jump">점프</button><button id="bub-fire" aria-label="버블 총 쏘기"><svg viewBox="0 0 56 44" width="56" height="44" aria-hidden="true"><circle cx="47" cy="9" r="6.5" fill="#bfe9ff" stroke="#3a1e5c" stroke-width="2.2"/><circle cx="45" cy="7" r="1.8" fill="#fff"/><circle cx="51" cy="22" r="4" fill="#bfe9ff" stroke="#3a1e5c" stroke-width="2"/><path d="M14 30 l-3 11 h9 l3-11z" fill="#8a5ad8" stroke="#3a1e5c" stroke-width="2.4" stroke-linejoin="round"/><rect x="4" y="15" width="30" height="16" rx="7" fill="#b48cf2" stroke="#3a1e5c" stroke-width="2.4"/><rect x="7" y="17" width="20" height="4" rx="2" fill="#e2d2ff"/><path d="M34 14 h6 l3 -2 v22 l-3 -2 h-6z" fill="#7ad1ff" stroke="#3a1e5c" stroke-width="2.4" stroke-linejoin="round"/><path d="M18 19.5 l1.6 3.3 3.6.4-2.7 2.4.8 3.5-3.3-1.8-3.3 1.8.8-3.5-2.7-2.4 3.6-.4z" fill="#ffcf3a" stroke="#3a1e5c" stroke-width="1.2" stroke-linejoin="round"/></svg></button><div id="bub-rec">최고 점수 <b id="bub-best">0</b> · 최고 판 <b id="bub-bstage">0</b></div><div id="bub-keys">←→ 이동 · ↑/Space 점프 · X 쏘기 · Esc 멈춤</div></div>
+<div id="bub-pad"><div id="bub-move" aria-label="좌우 이동: 누른 곳에서 좌우로 밀기"><div id="bub-stick"><span id="bub-left">◀</span><i id="bub-knob"></i><span id="bub-right">▶</span></div></div><div id="bub-dock"></div><button id="bub-fire" aria-label="버블 총 쏘기"><svg viewBox="0 0 56 44" width="56" height="44" aria-hidden="true"><circle cx="47" cy="9" r="6.5" fill="#bfe9ff" stroke="#3a1e5c" stroke-width="2.2"/><circle cx="45" cy="7" r="1.8" fill="#fff"/><circle cx="51" cy="22" r="4" fill="#bfe9ff" stroke="#3a1e5c" stroke-width="2"/><path d="M14 30 l-3 11 h9 l3-11z" fill="#8a5ad8" stroke="#3a1e5c" stroke-width="2.4" stroke-linejoin="round"/><rect x="4" y="15" width="30" height="16" rx="7" fill="#b48cf2" stroke="#3a1e5c" stroke-width="2.4"/><rect x="7" y="17" width="20" height="4" rx="2" fill="#e2d2ff"/><path d="M34 14 h6 l3 -2 v22 l-3 -2 h-6z" fill="#7ad1ff" stroke="#3a1e5c" stroke-width="2.4" stroke-linejoin="round"/><path d="M18 19.5 l1.6 3.3 3.6.4-2.7 2.4.8 3.5-3.3-1.8-3.3 1.8.8-3.5-2.7-2.4 3.6-.4z" fill="#ffcf3a" stroke="#3a1e5c" stroke-width="1.2" stroke-linejoin="round"/></svg></button><button id="bub-jump" aria-label="점프"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 24 L24 11 L37 24" fill="none" stroke="#2a1240" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 38 L24 25 L37 38" fill="none" stroke="#2a1240" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg></button><div id="bub-rec">최고 점수 <b id="bub-best">0</b> · 최고 판 <b id="bub-bstage">0</b></div><div id="bub-keys">←→ 이동 · ↑/Space 점프 · X 쏘기 · Esc 멈춤</div></div>
 <div id="bub-result" class="panel" hidden><h2 id="bub-rtitle"></h2><p id="bub-rmsg"></p><p id="bub-rrec" hidden></p><div id="bub-ractions"></div></div>
 <div id="bub-toast" role="status" hidden></div>
 <div id="bub-overlay" hidden><div id="bub-card" class="panel" role="dialog" aria-modal="true" aria-labelledby="bub-heading"><h2 id="bub-heading"></h2><p id="bub-message"></p><div id="bub-actions"></div></div></div>`;
@@ -1119,6 +1119,7 @@ function cleanup() {
   pending.forEach(clearTimeout); pending = [];
   shell.querySelectorAll('#bub-flash,#bub-big').forEach(n => n.remove());
   for (const k in touch) touch[k] = false;
+  acts.clear();
   shell.querySelectorAll('#bub-pad .on').forEach(b => b.classList.remove('on'));
 }
 function loop(now) {
@@ -1172,17 +1173,24 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 el('back').onclick = leave; el('pause').onclick = pause;
 
 // ---------- 조작: 단추(터치·마우스) ----------
-function bindHold(button, name) {
-  const on = e => {
-    e.preventDefault(); button.setPointerCapture?.(e.pointerId);
-    if (name === 'jump' && !touch.jump) jumpQueued = TUNE.jumpBuffer; // 누르는 순간 바로 점프
-    touch[name] = true; button.classList.add('on');
-  };
-  const off = () => { touch[name] = false; button.classList.remove('on'); };
-  button.addEventListener('pointerdown', on);
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(ev, off);
+// 건·점프: 엄지를 떼지 않고 건↔점프로 밀면 넘어가고, 두 단추 사이에 걸치면 둘 다 눌림
+const acts = new Map();
+function coverAt(x, y) {
+  const o = {};
+  for (const n of ['fire', 'jump']) { const r = el(n).getBoundingClientRect(); o[n] = Math.hypot(x - (r.left + r.width/2), y - (r.top + r.height/2)) <= r.width/2 + 9; }
+  return o;
 }
-bindHold(el('jump'), 'jump'); bindHold(el('fire'), 'fire');
+function syncActs() {
+  const wasJump = touch.jump;
+  for (const n of ['fire', 'jump']) { touch[n] = [...acts.values()].some(a => a[n]); el(n).classList.toggle('on', touch[n]); }
+  if (touch.jump && !wasJump) jumpQueued = TUNE.jumpBuffer; // 누르는 순간 바로 점프
+}
+for (const n of ['fire', 'jump']) {
+  const b = el(n);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); const c = coverAt(e.clientX, e.clientY); c[n] = true; acts.set(e.pointerId, c); syncActs(); });
+  b.addEventListener('pointermove', e => { if (acts.has(e.pointerId)) { acts.set(e.pointerId, coverAt(e.clientX, e.clientY)); syncActs(); } });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, e => { if (acts.delete(e.pointerId)) syncActs(); });
+}
 // ◀ ▶는 한 판(구역)으로: 손가락을 떼지 않고 미끄러져도 방향이 바뀜
 const pad = el('move'), stick = el('stick');
 let moveId = null, ox = 0;
