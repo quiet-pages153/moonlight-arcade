@@ -191,13 +191,31 @@ document.querySelector('main').append(shell);
 const el = name => shell.querySelector('#mm-' + name);
 const grid = el('board'), space = el('space');
 el('diff').onclick = e => { const b = e.target.closest('[data-diff]'); if (b) pickDifficulty(b.dataset.diff); };
-// 배경 음악: Spark Rush (별빛 블록 폴더의 CC0 곡). 고르기·결과·일시정지 창에서는 멈춤.
-const bgm = typeof Audio === 'function' ? new Audio("assets/blocks/starlight-spark-rush.mp3") : null;
-if (bgm) { bgm.loop = true; bgm.volume = .25; bgm.preload = 'none'; }
+// 배경 음악 (2026-12-15): Spark Rush와 Cloud Circuit(블록의 원래 귀여운 곡, 같은 117 BPM)을 판마다 번갈아. 한 판 안에서는 한 곡만(사용자: 도중에 바뀌면 놀람).
+// 덜 질리게: 새 판은 곡 중간 아무 곳에서 시작, 곡이 끝나면 3초 쉬었다가 같은 곡을 처음부터. 고르기·결과·일시정지 창에서는 멈춤.
+const BGM_LIST = [["assets/blocks/starlight-spark-rush.mp3", .25], ["assets/blocks/starlight-cloud-circuit.mp3", .21]];
+const bgms = typeof Audio === 'function' ? BGM_LIST.map(([src, volume]) => { const a = new Audio(src); a.loop = false; a.volume = volume; a.preload = 'none'; return a; }) : [];
+const BGM_REST = 3000;
+let bgmIndex = Math.floor(Math.random() * BGM_LIST.length), bgm = bgms[bgmIndex] || null, bgmGame = null, bgmRest = 0;
+function switchBgm() { if (bgm) bgm.pause(); bgmIndex = (bgmIndex + 1) % bgms.length; bgm = bgms[bgmIndex]; }
+bgms.forEach(a => a.addEventListener('ended', () => {
+  if (a !== bgm) return;
+  clearTimeout(bgmRest);
+  bgmRest = setTimeout(() => { bgmRest = 0; bgm.currentTime = 0; syncMusic(); }, BGM_REST);
+}));
 function syncMusic() {
   if (!bgm) return;
   const on = !shell.hidden && !document.hidden && state && el('overlay').hidden && el('diff').hidden && ['ready','playing'].includes(state.phase);
-  if (on) { if (bgm.paused) bgm.play().catch(()=>{}); } else bgm.pause();
+  if (!on) { bgm.pause(); return; }
+  if (bgmGame !== state) {
+    bgmGame = state;
+    clearTimeout(bgmRest); bgmRest = 0;
+    switchBgm();
+    const a = bgm, seek = () => { if (a.duration) a.currentTime = Math.random() * a.duration * .8; };
+    if (a.readyState >= 1) seek(); else a.addEventListener('loadedmetadata', seek, {once:true});
+  }
+  if (bgmRest) return;
+  if (bgm.paused) bgm.play().catch(()=>{});
 }
 document.addEventListener('visibilitychange', syncMusic);
 let state, tiles, audio, clock, pending = [], frame, press;

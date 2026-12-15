@@ -128,12 +128,14 @@ function showAudioPrompt() {
 const musicTracks = [
   {from:1,src:"assets/blocks/starlight-cloud-circuit.mp3"},
   {from:5,src:"assets/blocks/starlight-stage-mid.mp3"},
-  {from:9,src:"assets/blocks/starlight-stage-final.mp3"}
+  {from:9,src:"assets/blocks/starlight-stage-final.mp3"},
+  // 1.81 (사용자 선택): 어려움 곡 = Sci-fi Puzzle Title (MintoDog, opengameart.org, CC0). 원래 곡(cloud-circuit)은 지뢰찾기로
+  {from:1,src:"assets/blocks/starlight-stage-hard.mp3"}
 ];
 const musicVolume = .25;
 let musicPlayers = [], musicIndex = -1, musicFade = 0;
 // 1.74 (사용자): 판 중간에 곡이 바뀌면 깜짝 놀람 → 한 판 내내 같은 곡. 어려움 = 원래 곡, 보통 = Amusement park Stage, 쉬움 = Joyfully
-const musicByDifficulty = {hard:0, normal:1, easy:2};
+const musicByDifficulty = {hard:3, normal:1, easy:2};
 const musicTrackFor = () => musicByDifficulty[state?.difficulty] ?? 0;
 function musicPlayer(i) {
   if (!musicPlayers[i]) {
