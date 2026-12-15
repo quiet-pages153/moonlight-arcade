@@ -34,7 +34,7 @@ window.moonlightGameGuides = [
     sections: [
       {title: '목표', items: [
         {img: "assets/home/guide-block.png", text: '빈칸 없이 가로줄을 채우면 줄이 지워져요.'},
-        '6줄마다 단계가 오르고, 60줄을 지우면 완주예요.',
+        '6줄마다 단계가 오르고, 60줄을 지우면 완주예요. 어려움은 20단계(120줄)까지 가요.',
         {img: "assets/home/guide-next.png", text: '오른쪽 위 ‘다음’에서 이어서 나올 블록 2개를 미리 볼 수 있어요.'}
       ]},
       {title: '조작', items: [

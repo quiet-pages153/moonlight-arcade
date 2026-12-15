@@ -307,12 +307,14 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 
 - 1.79 (2026-12-14, 새 메인 창): 버블건 난이도 ③④(사용자) — ③ '서둘러요' = 40초+악당 수×3초(TUNE.hurryBase·hurryPer, loadStage에서 s.hurryAt, 1판 52초~29판 76초), 그림자 유령은 그 25초 뒤(TUNE.chaserAfter, s.chaserAt, 77~101초; 옛 chaserAt 70 고정은 악당 많은 판에서 서둘러요보다 먼저 나와서 바꿈) ④ 가두는 시간 최소 4→5초(trapTimeMin, 사용자가 5.5 대신 5로 정함; 서둘러요 뒤 ×0.6은 그대로).
 
-## 다음 창 시작 안내 (2026-12-14, 버전 1.79)
+- 1.80 (2026-12-15): 별빛 블록 — 완주하면 제목 '<난이도> N단계 완주! 축하해요', 큰 단추가 다음 난이도 도전(쉬움→보통→어려움, record.difficulty도 바꿈, 어려움은 다시 도전), 화면 전체 폭죽 winFireworks()(body에 붙인 canvas, 14발 약 5초, 낮은 '펑' clearTone, 축하 카드 부분은 clip으로 비킴, 나가기·시작 때 stopWinFireworks). 어려움은 20단계(120줄): levelCount()/finishLinesFor(), fallTimes 11~20단계 175→130, 11~21단계 바닥 올라오기는 10단계와 같음, 어려움 시작 때 큰 안내 '어려움 시작! 20단계까지 가요'(#sb-notice.sb-hard-start). 어려움 예전 60줄 최단 기록은 byDifficulty.hard.bestTime10으로 옮겨 보관(levels20 표시). 시험 페이지 review/블록완주시험.html(__sbFinish, __sbFns). 버블건 토끼 동작 그림(사용자): assets/sprites/bubble-rabbit-moves.png(180×182 6칸 = 시안 ①②③④⑤⑧). 서기 0, 걷기 [0,1,0,2](p.moved/.6), 착지 3(p.land), 공중 4, 쏜 직후 0.14초 5(p.shotPose), 죽음·거품 속 0. 크기 1.8913칸, 기준 x .5153·발 .989. 착지 찌그러짐 .8→.4. 옛 bubble-rabbit.png는 대신 쓰는 그림으로 남김.
+
+## 다음 창 시작 안내 (2026-12-15, 버전 1.80)
 - 이 창(버블건 창)은 사용자 지시로 닫음. 다음 달빛 오락실 일은 새 메인 창에서 이 파일을 읽고 시작한다.
 - 지금 게임: 달토끼 슈팅(js/moon-rabbit.js), 별빛 블록(js/starlight-blocks.js), 별빛 지뢰찾기(js/moon-mines.js), 달토끼 버블건(js/moon-bubble.js). 개구리 점프는 홈에서 뺌(1.73).
 - 올리기: 버전 +0.01(js/version.js 판·한 줄 설명, index.html의 ?v= 9곳), `node build_offline.js`(ok: 9 scripts, 91 assets), 내가 고친 파일만 git add, 사용자가 "올려 줘"라고 할 때만. 화면 모양이 바뀌면 폰 크기 사진 먼저.
 - 버블건 시험: `review/버블시험.html`을 127.0.0.1 서버로 열면 __bub(), __bubStage(n)(1부터), __bubGod(), __bubApi(trap(b,e), popBubble(b,chain))를 쓸 수 있다. 블록 시험은 `review/블록시험훅.html`(__sb, __music, 저장 키 learned:true면 연습 건너뜀).
 - 버블건 지금 규칙 요약: 30판(5·10·15·25 탑), 대장 8·20·30판, 하트 거품 4·12·16·24·28판(대장 판은 대장 터뜨리면 하트), 목숨 3개 시작·최대 5(넘치면 +10,000점), 30,000점마다·글자 완성마다 목숨, 서둘러요 40초+악당 수×3초, 그 25초 뒤 그림자 유령, 가두는 시간 최소 5초(먹구름 그림 assets/sprites/bubble-chaser.png).
 - 대장 플레이(quiet-pages153/daejang-play)는 1.73 때 사진·소개를 맞춤. 앞으로 홈 화면이나 아이콘이 바뀌면 같이 고친다.
-- 남은 일(사용자가 아직 안 시킴): 토끼 움직임 그림, 아이템 그림, 탑 판 악당 다양화, 대장 판 그림 추가(지금 3종). 폰에서 실제 손맛은 사용자 확인 필요.
+- 남은 일(사용자가 아직 안 시킴): 아이템 그림, 탑 판 악당 다양화, 대장 판 그림 추가(지금 3종). 폰에서 실제 손맛은 사용자 확인 필요.
 - 커밋하지 않은 파일: `새게임_점검표.md`(사용자 것, 건드리지 않음).

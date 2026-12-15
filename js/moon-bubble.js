@@ -94,7 +94,7 @@ for (const [name, src] of [['rabbit', "assets/sprites/bubble-rabbit.png"], ['clo
   ['midboss', "assets/sprites/mid-boss.png"], ['finalboss', "assets/sprites/final-boss.png"],
   ['jelly', "assets/sprites/bubble-jelly.png"], ['snail', "assets/sprites/bubble-snail.png"], ['meteor', "assets/sprites/bubble-meteor.png"],
   ['jellyfish', "assets/sprites/bubble-jellyfish.png"], ['sp-thunder', "assets/sprites/bubble-sp-thunder.png"],
-  ['sp-water', "assets/sprites/bubble-sp-water.png"], ['sp-star', "assets/sprites/bubble-sp-star.png"], ['chaser', "assets/sprites/bubble-chaser.png"]]) {
+  ['sp-water', "assets/sprites/bubble-sp-water.png"], ['sp-star', "assets/sprites/bubble-sp-star.png"], ['chaser', "assets/sprites/bubble-chaser.png"], ['moves', "assets/sprites/bubble-rabbit-moves.png"]]) {
   const img = new Image(); img.src = src; IMG[name] = img;
 }
 const ready = img => img && img.complete && img.naturalWidth > 0;
@@ -477,7 +477,7 @@ function step(dt) {
     p.air = p.ground ? 0 : (p.air || 0) + dt;
     const airTime = p.air;
     if (moveBody(lv, p, dt)) { p.land = .15; if (airTime > .18) sfx.land(airTime > .6); }
-    p.land = Math.max(0, p.land - dt);
+    p.land = Math.max(0, p.land - dt); p.shotPose = Math.max(0, (p.shotPose || 0) - dt);
     p.inv = Math.max(0, p.inv - dt);
     p.fireCd -= dt;
     fireQueued = Math.max(0, fireQueued - dt);
@@ -632,7 +632,7 @@ function step(dt) {
 }
 function shoot() {
   const s = state, p = s.player;
-  p.fireCd = TUNE.fireGap*(s.power.rapid ? .55 : 1);
+  p.fireCd = TUNE.fireGap*(s.power.rapid ? .55 : 1); p.shotPose = .14;
   const live = s.bubbles.filter(b => !b.trapped && !b.heart);
   if (live.length >= TUNE.maxBubbles) live[0].dead = true;
   s.bubbles.push({x: p.x + p.face*.55, y: p.y - .72, vx: p.face*TUNE.shotSpeed, vy: 0, r: TUNE.shotR, t: 0, range: TUNE.shotTime*(s.power.range ? 1.7 : 1), phase: 'shot', seed: Math.random()*6, trapped: null});
@@ -1091,7 +1091,7 @@ function draw() {
   const p = s.player;
   if (!(p.dead > 0 && s.lives <= 0 && p.dead < .6)) {
     const blink = p.inv > 0 && Math.floor(now*12) % 2;
-    const squash = p.land > 0 ? 1 - p.land*.8 : !p.ground ? 1.06 : 1 + Math.sin(now*14)*(p.vx ? .04 : .015);
+    const squash = p.land > 0 ? 1 - p.land*.4 : !p.ground ? 1.06 : 1 + Math.sin(now*14)*(p.vx ? .04 : .015);
     if (s.moon && !s.cleared) { // 탑 꼭대기 달: 반짝이며 둥실
     const mx = X(s.moon.x), my = Y(s.moon.y + Math.sin(now*2)*.15), R = t*.95;
     ctx.save(); ctx.fillStyle = '#ffdc7440'; ctx.beginPath(); ctx.arc(mx, my, R*1.8 + Math.sin(now*4)*t*.15, 0, Math.PI*2); ctx.fill();
@@ -1101,8 +1101,13 @@ function draw() {
   if (p.inBubble) { ctx.save(); ctx.strokeStyle = '#dff4ff'; ctx.lineWidth = Math.max(3, t*.12); ctx.fillStyle = '#7fd7ff33'; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y - .6), t*1.05, 0, Math.PI*2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffffffcc'; ctx.beginPath(); ctx.arc(X(p.x - .4), Y(p.y - 1.05), t*.18, 0, Math.PI*2); ctx.fill(); ctx.restore(); }
   ctx.save(); ctx.translate(X(p.x), Y(p.y)); ctx.scale(1/Math.sqrt(squash), squash);
     if (p.dead > 0) ctx.rotate((1.3 - p.dead)*8);
-    const img = IMG.rabbit, w = 1.45;
-    if (ready(img)) {
+    const img = IMG.rabbit, w = 1.45, mv = IMG.moves;
+    if (ready(mv)) { // 1.80 (사용자): 동작 그림 6장 — 0 서기 1·2 걷기 3 착지 4 점프 5 쏘기 (review/토끼동작시안.png ①②③④⑤⑧)
+      const f = p.dead > 0 || p.inBubble ? 0 : p.shotPose > 0 ? 5 : !p.ground ? 4 : p.land > 0 ? 3 : p.vx ? [0, 1, 0, 2][Math.floor(p.moved/.6) % 4] : 0;
+      const fw = mv.naturalWidth/6, fh = mv.naturalHeight, W = 1.8913*t, H = W*fh/fw; // 원본 그림과 같은 크기, 비율 그대로
+      ctx.globalAlpha = blink ? .35 : 1; if (p.face < 0) ctx.scale(-1, 1);
+      ctx.drawImage(mv, f*fw, 0, fw, fh, -W*.5153, -H*.989, W, H);
+    } else if (ready(img)) {
       ctx.globalAlpha = blink ? .35 : 1; if (p.face < 0) ctx.scale(-1, 1);
       const h = w*img.naturalHeight/img.naturalWidth;
       ctx.drawImage(img, -w*t/2, -h*t, w*t, h*t);

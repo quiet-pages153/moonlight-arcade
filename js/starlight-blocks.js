@@ -52,6 +52,11 @@ if (!difficultyKeys.includes(record.difficulty)) record.difficulty = 'easy';
 record.byDifficulty = Object.fromEntries(difficultyKeys.slice(1).map(key => [
   key,{score:0,combo:0,wins:0,bestTime:null,...record.byDifficulty?.[key]}
 ]));
+if (!record.byDifficulty.hard.levels20) { // 1.80: 어려움이 20단계(120줄)로 늘어 예전 60줄 최단 기록은 따로 보관
+  record.byDifficulty.hard.bestTime10 = record.byDifficulty.hard.bestTime;
+  record.byDifficulty.hard.bestTime = null;
+  record.byDifficulty.hard.levels20 = true;
+}
 const currentStats = () => state.difficulty === 'easy' ? record : record.byDifficulty[state.difficulty];
 const save = () => {
   try {
@@ -59,8 +64,10 @@ const save = () => {
   } catch {}
 };
 let state, frameId, lastTime, pointer, audio;
-const fallTimes = [910,660,500,400,340,290,255,225,200,180];
-const finishLines = 60;
+// 11~20단계는 어려움 전용 (사용자 1.80): 조금씩만 더 빨라지고, 바닥 올라오기는 10단계와 같게
+const fallTimes = [910,660,500,400,340,290,255,225,200,180, 175,170,165,160,155,150,145,140,135,130];
+const levelCount = (difficulty = state?.difficulty) => difficulty === 'hard' ? 20 : 10;
+const finishLinesFor = difficulty => levelCount(difficulty)*6;
 const fallInterval = (level, difficulty) => Math.round(fallTimes[level-1]*difficulties[difficulty].speed);
 function formatTime(ms) {
   const tenths = Math.floor(ms/100);
@@ -73,6 +80,7 @@ const attacksByLevel = {
   3:[[1,1]], 4:[[1,1]], 5:[[1,2]], 6:[[1,1],[3,1]],
   7:[[1,2]], 8:[[1,1],[3,1]], 9:[[1,2],[3,1]], 10:[[1,2],[3,1]]
 };
+for (let level = 11; level <= 21; level++) attacksByLevel[level] = attacksByLevel[10]; // 어려움 11~20단계
 const valid = (piece, board = state.board) => piece.cells.every(([cx,cy]) => {
   const x = cx + piece.x, y = cy + piece.y;
   return x >= 0 && x < width && y >= 0 && y < height && !board[y][x];
@@ -100,8 +108,9 @@ function spawn() {
   }
 }
 function grounded() { return !valid({...state.active, y:state.active.y + 1}); }
-function toast(message, duration = 1450) {
+function toast(message, duration = 1450, hard = false) {
   get('notice').textContent = message;
+  get('notice').classList.toggle('sb-hard-start',hard);
   get('notice').hidden = false;
   state.toastUntil = performance.now()+duration;
 }
@@ -602,17 +611,24 @@ function finish(won = false) {
     if (stats.bestTime === null || state.runTime < stats.bestTime) stats.bestTime = state.runTime;
   }
   remember();
-  panel(won ? '60줄 완주!' : '별빛 결산',
-    difficulties[state.difficulty].label+' · 점수 '+state.score.toLocaleString('ko-KR')+' · '+Math.min(state.lines,finishLines)+'줄'+
+  // 완주하면 축하 + 다음 난이도로 (사용자 1.80): 쉬움 → 보통 → 어려움, 어려움은 다시 도전
+  const label = difficulties[state.difficulty].label;
+  const nextKey = won ? difficultyKeys[difficultyKeys.indexOf(state.difficulty)+1] : null;
+  state.nextDifficulty = nextKey || null;
+  panel(won ? label+' '+levelCount()+'단계 완주! 축하해요' : '별빛 결산',
+    (won ? (nextKey ? '이제 '+difficulties[nextKey].label+'에 도전해 보세요!\n' : '가장 어려운 단계까지 다 깼어요!\n') : '')+
+    label+' · 점수 '+state.score.toLocaleString('ko-KR')+' · '+Math.min(state.lines,finishLinesFor(state.difficulty))+'줄'+
     '\n플레이 시간 '+formatTime(state.runTime)+' · 누적 완주 '+stats.wins+'회'+
     '\n최고점 '+stats.score.toLocaleString('ko-KR')+
     ' · 최단 완주 '+(stats.bestTime === null ? '—' : formatTime(stats.bestTime)),
-    '다시 도전');
+    nextKey ? difficulties[nextKey].label+' 도전' : '다시 도전');
+  if (won) winFireworks();
   playAddedSound(won ? 'win' : 'lose');
   sound(won ? [523,659,784,1047] : [392,330,262]);
   update();
 }
 function start(lesson, difficulty = lesson ? 'easy' : record.difficulty) {
+  stopWinFireworks();
   cancelAddedSounds();
   sound([]);
   lastSoftDrop = -Infinity;
@@ -638,12 +654,14 @@ function start(lesson, difficulty = lesson ? 'easy' : record.difficulty) {
     get('skip').textContent = '건너뛰기';
   }
   spawn();
+  if (!lesson && difficulty === 'hard') toast('어려움 시작! 20단계까지 가요',2800,true); // 사용자 1.80
   update();
   canvas.focus({preventScroll:true});
   lastTime = performance.now();
   frameId = requestAnimationFrame(tick);
 }
 function leave() {
+  stopWinFireworks();
   cancelAddedSounds();
   if (state && state.mode !== 'lesson') remember();
   cancelAnimationFrame(frameId);
@@ -710,7 +728,7 @@ function contactFloor() {
     state.elapsed = 0;
   }
 }
-// Shifted levels past the table (hard 10 -> 11) schedule nothing, so the level-10 pattern is never booked twice.
+// Shifted levels past the table (hard 20 -> 21) schedule nothing extra at the very end.
 const attackLevel = level => level+difficulties[state.difficulty].attackShift;
 function planAttacks(level) {
   const easy = state.difficulty === 'easy';
@@ -749,7 +767,7 @@ function updateDanger() {
   if (imminent && state.warnedAttack !== attack) {
     state.warnedAttack = attack;
     state.dangerEffect = {start:performance.now()};
-    if (state.mode !== 'finishing' && state.mode !== 'ended' && state.lines < finishLines) {
+    if (state.mode !== 'finishing' && state.mode !== 'ended' && state.lines < finishLinesFor(state.difficulty)) {
       playAddedSound('danger');
     }
     sound([147]);
@@ -790,7 +808,7 @@ function scoreRows(count, chain = false) {
   state.lines += count;
   state.score += (rowScores[count] || 100*count)*state.level
     + (35*(state.combo-1) + (chain ? 150*count : 0))*state.level;
-  state.level = Math.min(fallTimes.length,1+Math.floor(state.lines/6));
+  state.level = Math.min(levelCount(),1+Math.floor(state.lines/6));
 }
 function riseDue() {
   let risen = 0;
@@ -865,7 +883,7 @@ function locked(hard = false, distance = 0) {
     if (state.level > previousLevel) showLevelUp();
     remember();
   }
-  if (state.lines >= finishLines) {
+  if (state.lines >= finishLinesFor(state.difficulty)) {
     state.active = null;
     state.mode = 'finishing';
     state.nextPieceAt = state.flash.start+state.flash.lastHit+clearSettle;
@@ -1991,7 +2009,7 @@ function pause(exit = false) {
 }
 const guide = get('guide');
 const guideSteps = [
-  ['점수와 단계', '.sb-hud', '줄을 지워 점수를 얻어요. 6줄마다 단계가 오르고 60줄을 지우면 완주예요.'],
+  ['점수와 단계', '.sb-hud', '줄을 지워 점수를 얻어요. 6줄마다 단계가 오르고 60줄(어려움은 120줄, 20단계)을 지우면 완주예요.'],
   ['다음 블록', '.sb-preview', '이어서 떨어질 블록 두 개를 미리 볼 수 있어요.'],
   ['별빛 게이지', '#sb-stars', '한 번에 여러 줄을 지우거나 연속으로 줄을 지우면 별빛이 모여요.'],
   ['세로 ★3 · 십자 ★5', '#sb-meteor,#sb-cross', '별빛을 모아 세로줄이나 십자를 지워요. 버튼을 누른 뒤 판에서 대상을 골라 다시 누르면 발동해요. PC에서는 M으로 세로, N으로 십자를 조준해요.'],
@@ -2176,7 +2194,7 @@ function advancePower(now) {
       scoreRows(1);
       if (state.level > previousLevel) {
         showLevelUp();
-        if (state.lines < finishLines) planAttacks(attackLevel(state.level));
+        if (state.lines < finishLinesFor(state.difficulty)) planAttacks(attackLevel(state.level));
       }
       remember();
     }
@@ -2203,14 +2221,14 @@ function advancePower(now) {
     if (state.level > previousLevel) showLevelUp(true);
     state.flash.gravity = gravity.tiles;
     power.until = state.flash.start+state.flash.lastHit+(reducedMotion.matches ? 0 : powerSettle);
-    if (state.level > previousLevel && state.lines < finishLines) planAttacks(attackLevel(state.level));
+    if (state.level > previousLevel && state.lines < finishLinesFor(state.difficulty)) planAttacks(attackLevel(state.level));
     toast('별빛 연쇄 ×'+power.chain);
     remember();
     update();
     return;
   }
   state.power = null;
-  if (state.lines >= finishLines) {
+  if (state.lines >= finishLinesFor(state.difficulty)) {
     state.active = null;
     if (state.chargeFlights.some(flight => flight.line)) {
       state.mode = 'finishing';
@@ -2242,7 +2260,10 @@ function advancePower(now) {
 }
 get('primary').onclick = () => {
   if (state.mode === 'ended') {
-    start(false,state.difficulty);
+    stopWinFireworks();
+    const next = state.nextDifficulty;
+    if (next) { record.difficulty = next; save(); }
+    start(false,next || state.difficulty);
   }
   else {
     get('panel').hidden = true;
@@ -2267,6 +2288,85 @@ get('primary').onclick = () => {
   }
 };
 get('secondary').onclick = leave;
+// 완주 폭죽 (사용자 1.80): 화면 전체에 약 5초, 큰 불꽃 + 반짝이 꼬리, 낮은 '펑' 소리
+let fireworksId = 0, fireworksCanvas = null;
+function stopWinFireworks() {
+  cancelAnimationFrame(fireworksId);
+  fireworksCanvas?.remove();
+  fireworksCanvas = null;
+}
+function winFireworks() {
+  stopWinFireworks();
+  const fx = document.createElement('canvas');
+  fx.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999';
+  document.body.append(fx);
+  fireworksCanvas = fx;
+  const dpr = Math.min(2,devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  fx.width = W*dpr; fx.height = H*dpr;
+  const g = fx.getContext('2d'); g.scale(dpr,dpr);
+  const palette = ['#ffd34d','#ff7eb6','#7fd7ff','#b48cff','#8af0c0','#ffffff','#ffa65c'];
+  const rockets = [], sparks = [];
+  const total = reducedMotion.matches ? 5 : 14, length = 5200, begin = performance.now();
+  let launched = 0;
+  const launch = () => {
+    const x = W*(.15+Math.random()*.7), top = H*(.12+Math.random()*.35);
+    rockets.push({x, y:H+10, vy:-(H-top)*1.9, top, color:palette[launched % palette.length], trail:[]});
+    launched++;
+  };
+  const burst = rocket => {
+    const n = 70, big = Math.min(W,H)*(.32+Math.random()*.12);
+    const second = palette[(palette.indexOf(rocket.color)+3) % palette.length];
+    for (let i = 0; i < n; i++) {
+      const a = i/n*Math.PI*2+Math.random()*.08, v = big*(.75+Math.random()*.5);
+      sparks.push({x:rocket.x, y:rocket.y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, t:0, life:1.3+Math.random()*.5,
+        color:i % 3 ? rocket.color : second, size:3+Math.random()*2.5});
+    }
+    sparks.push({x:rocket.x, y:rocket.y, vx:0, vy:0, t:0, life:.35, flash:true, size:big*.45, color:rocket.color});
+    if (audio?.state === 'running' && !record.muted) {
+      const time = audio.currentTime;
+      clearTone(time,150,52,.24,.42,'triangle');
+      clearTone(time+.02,320,120,.09,.3);
+    }
+  };
+  let last = begin;
+  const frame = now => {
+    const dt = Math.min(.05,(now-last)/1000), age = now-begin; last = now;
+    while (launched < total && age > launched*(length-1800)/total) launch();
+    g.clearRect(0,0,W,H);
+    g.save();
+    const card = get('panel').hidden ? null : get('panel').querySelector('.panel')?.getBoundingClientRect();
+    if (card) { g.beginPath(); g.rect(0,0,W,H); g.roundRect(card.x-4,card.y-4,card.width+8,card.height+8,14); g.clip('evenodd'); } // 축하 글씨는 가리지 않게
+    g.globalCompositeOperation = 'lighter';
+    for (let i = rockets.length-1; i >= 0; i--) {
+      const r = rockets[i];
+      r.y += r.vy*dt; r.vy *= .985;
+      r.trail.push([r.x,r.y]); if (r.trail.length > 8) r.trail.shift();
+      r.trail.forEach(([x,y],k) => { g.fillStyle = r.color; g.globalAlpha = (k+1)/r.trail.length*.8; g.beginPath(); g.arc(x,y,2.5+k*.25,0,7); g.fill(); });
+      if (r.y <= r.top) { burst(r); rockets.splice(i,1); }
+    }
+    for (let i = sparks.length-1; i >= 0; i--) {
+      const q = sparks[i];
+      q.t += dt;
+      if (q.t >= q.life) { sparks.splice(i,1); continue; }
+      const fade = 1-q.t/q.life;
+      if (q.flash) {
+        const grad = g.createRadialGradient(q.x,q.y,0,q.x,q.y,q.size);
+        grad.addColorStop(0,'#ffffff'); grad.addColorStop(.25,q.color); grad.addColorStop(1,'#00000000');
+        g.globalAlpha = fade; g.fillStyle = grad; g.beginPath(); g.arc(q.x,q.y,q.size,0,7); g.fill();
+        continue;
+      }
+      q.vx *= .96; q.vy = q.vy*.96+120*dt;
+      q.x += q.vx*dt; q.y += q.vy*dt;
+      g.globalAlpha = fade;
+      g.fillStyle = q.color; g.beginPath(); g.arc(q.x,q.y,q.size*(.5+fade*.5),0,7); g.fill();
+      g.globalAlpha = fade*.55; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(q.x,q.y,q.size*.4,0,7); g.fill();
+    }
+    g.restore();
+    if (age < length || rockets.length || sparks.length) fireworksId = requestAnimationFrame(frame);
+    else stopWinFireworks();
+  };
+  fireworksId = requestAnimationFrame(frame);
+}
 // A touch activates playback when the finger lifts, before the gesture handler runs.
 for (const eventName of ['pointerup','touchend','click']) {
   shell.addEventListener?.(eventName, unlockGameAudio, {capture:true, passive:true});
