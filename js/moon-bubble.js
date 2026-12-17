@@ -165,6 +165,11 @@ main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
 #bub-flash{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff6cf 0,#ffd36bcc 30%,#ffd36b00 70%);animation:bub-flash .6s ease-out both}
 @keyframes bub-flash{0%{opacity:0}15%{opacity:.9}100%{opacity:0}}
 #bub-big{position:absolute;left:50%;top:42%;z-index:4;pointer-events:none;white-space:nowrap;font:900 44px/1 'Arial Black','Malgun Gothic',system-ui,sans-serif;letter-spacing:-.07em;color:#ffe9a0;-webkit-text-stroke:5px #5a1f7a;paint-order:stroke fill;text-shadow:0 5px 0 #5a1f7a,0 0 26px #ffd36b;animation:bub-big 2s both}
+#bub-big.finale{top:36%;font-size:54px !important;animation:bub-big-finale 6s both}
+@keyframes bub-big-finale{0%{transform:translate(-50%,-50%) scale(.2) rotate(-8deg);opacity:0}8%{transform:translate(-50%,-50%) scale(1.3) rotate(3deg);opacity:1}14%{transform:translate(-50%,-50%) scale(1) rotate(0)}50%{transform:translate(-50%,-50%) scale(1.08)}90%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-80%) scale(.85);opacity:0}}
+#bub-sub{position:absolute;left:50%;top:47%;z-index:4;pointer-events:none;transform:translateX(-50%);width:max-content;max-width:92%;padding:8px 16px;border-radius:18px;background:#2a1240;border:3px solid #ffdc74;box-shadow:0 0 22px #ffd36b88,0 6px 18px #000a;color:#fff;font-size:17px;font-weight:900;text-align:center;animation:bub-sub 6s both}
+@keyframes bub-sub{0%,10%{opacity:0;transform:translate(-50%,12px)}18%,90%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+#bub-flash.finale{animation-duration:.7s}
 @keyframes bub-big{0%{transform:translate(-50%,-50%) scale(.2) rotate(-8deg);opacity:0}18%{transform:translate(-50%,-50%) scale(1.25) rotate(3deg);opacity:1}30%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-80%) scale(.85);opacity:0}}
 `;
 document.head.append(style);
@@ -906,13 +911,14 @@ function stageClear() {
   const stageNo = stageNumber();
   if (stageNo > rec.bestStage) { rec.bestStage = stageNo; save(); }
   celebrate(last ? '모두 깼다!' : '판 ' + stageNo + ' 클리어!', last);
-  later(() => { if (state === s && s.phase !== 'over') { s.lifting = true; sfx.bounce(); } }, 900);
+  const wait = last ? 4200 : 0; // 마지막 판(30판)은 큰 축하가 끝난 뒤 다음 바퀴로 (사용자 요청 2026-12-17)
+  later(() => { if (state === s && s.phase !== 'over') { s.lifting = true; sfx.bounce(); } }, 900 + wait);
   later(() => {
     if (!state || state !== s || s.phase === 'over') return;
     s.lifting = false; s.arrive = 1;
     if (last) { s.lap++; s.index = 0; toast(s.lap + 1 + '바퀴째! 악당이 더 빨라져요'); } else { s.index = Math.min(LEVELS.length - 1, s.index + 1 + s.skip); s.skip = 0; }
     loadStage(); updateHud();
-  }, 2000);
+  }, 2000 + wait);
 }
 function celebrate(text, big) {
   const s = state, {t} = view;
@@ -925,8 +931,35 @@ function celebrate(text, big) {
       color: ['#ffe9a0', '#ffd36b', '#ff9fd6', '#7fd7ff', '#fff'][k % 5], star: true, size: .7 + Math.random()*.6});
   }
   s.shake = .3; sfx.jingle(big);
+  if (big) { finale(word); return; }
   later(() => { flash.remove(); word.remove(); }, 2100);
   void t;
+}
+// 30판을 모두 깼을 때만: 불꽃이 다섯 번 더 터지고, 축하 글과 점수가 남아 있다가 다음 바퀴로 (사용자 요청 2026-12-17)
+function finale(word) {
+  const s = state;
+  word.classList.add('finale');
+  const sub = document.createElement('div'); sub.id = 'bub-sub';
+  sub.textContent = '축하해요! ' + (s.lap ? s.lap + 1 + '바퀴째 ' : '') + LEVELS.length + '판 모두 깼어요 · 점수 ' + s.score.toLocaleString('ko-KR'); shell.append(sub);
+  const spots = [[.25, .3], [.75, .25], [.5, .18], [.2, .55], [.8, .5]];
+  spots.forEach(([fx, fy], k) => later(() => {
+    if (state !== s) return;
+    const x = COLS*fx, y = ROWS*fy, colors = ['#ffe9a0', '#ff9fd6', '#7fd7ff', '#b6ff9f', '#fff'];
+    for (let n = 0; n < 60; n++) {
+      const a = Math.random()*Math.PI*2, v = 3 + Math.random()*8;
+      s.parts.push({x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v - 2, g: 4, t: 0, life: 1.2 + Math.random()*.7,
+        color: colors[(n + k) % 5], star: n % 2 === 0, size: n % 2 ? .22 : .6 + Math.random()*.5});
+    }
+    for (let r = 0; r < 3; r++) s.parts.push({x, y, vx: 0, vy: 0, g: 0, t: -r*.1, life: .7, ring: true, big: true, color: colors[(k + r) % 5]});
+    const f = document.createElement('div'); f.id = 'bub-flash'; f.className = 'finale'; shell.append(f); later(() => f.remove(), 700);
+    s.shake = .35; thump(140, .35, .45); note([523, 659, 784, 880, 1046][k], 0, .5, .1, 'triangle', [523, 659, 784, 880, 1046][k]*.5);
+  }, 700 + k*600));
+  later(() => { // 팡파르: 도-미-솔-도 화음 + 쿵
+    [[262, 330, 392, 523], [349, 440, 523, 698], [392, 494, 587, 784], [523, 659, 784, 1046]].forEach((ch, k) =>
+      ch.forEach(hz => { note(hz, k*.28, k === 3 ? 1.4 : .3, .07, 'triangle'); note(hz/2, k*.28, k === 3 ? 1.4 : .3, .03, 'sine'); }));
+    thump(130, .6, .5);
+  }, 1300);
+  later(() => { shell.querySelectorAll('#bub-flash').forEach(n => n.remove()); word.remove(); sub.remove(); }, 6000);
 }
 function gameOver() {
   const s = state;
@@ -1197,7 +1230,7 @@ let pending = [];
 function later(fn, ms) { pending.push(setTimeout(fn, ms)); }
 function cleanup() {
   pending.forEach(clearTimeout); pending = [];
-  shell.querySelectorAll('#bub-flash,#bub-big').forEach(n => n.remove());
+  shell.querySelectorAll('#bub-flash,#bub-big,#bub-sub').forEach(n => n.remove());
   for (const k in touch) touch[k] = false;
   acts.clear();
   shell.querySelectorAll('#bub-pad .on').forEach(b => b.classList.remove('on'));

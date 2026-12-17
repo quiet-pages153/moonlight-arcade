@@ -117,7 +117,8 @@ main:has(#mm-game:not([hidden])){width:100%;border-inline:0}
 @keyframes mm-winglow{0%{transform:scale(1)}35%{background:#ffe9a0;color:#2a1240;box-shadow:0 0 18px 4px #ffd36b;transform:scale(1.14)}100%{background:#2e1c52;transform:scale(1)}}
 #mm-flash{position:absolute;inset:0;z-index:40;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff6cf 0,#ffd36bcc 30%,#ffd36b00 70%);animation:mm-flash .55s ease-out both}
 @keyframes mm-flash{0%{opacity:0}15%{opacity:.85}100%{opacity:0}}
-#mm-big{position:absolute;left:50%;top:45%;z-index:42;pointer-events:none;white-space:nowrap;font-size:44px;font-weight:900;color:#ffe9a0;-webkit-text-stroke:2px #6b2a8a;text-shadow:0 4px 0 #6b2a8a,0 0 24px #ffd36b;animation:mm-big 1.9s both}
+/* 테두리는 text-stroke 대신 그림자 여러 겹 (폰 한글 글꼴에서 획 겹친 곳에 줄이 보였음, 2026-12-17) */
+#mm-big{position:absolute;left:50%;top:45%;z-index:42;pointer-events:none;white-space:nowrap;font-size:44px;font-weight:900;color:#ffe9a0;text-shadow:2px 0 #6b2a8a,-2px 0 #6b2a8a,0 2px #6b2a8a,0 -2px #6b2a8a,1.5px 1.5px #6b2a8a,-1.5px 1.5px #6b2a8a,1.5px -1.5px #6b2a8a,-1.5px -1.5px #6b2a8a,0 5px 0 #6b2a8a,2px 5px 0 #6b2a8a,-2px 5px 0 #6b2a8a,0 0 24px #ffd36b;animation:mm-big 1.9s both}
 @keyframes mm-big{0%{transform:translate(-50%,-50%) scale(.2) rotate(-8deg);opacity:0}18%{transform:translate(-50%,-50%) scale(1.25) rotate(3deg);opacity:1}30%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-80%) scale(.85);opacity:0}}
 #mm-burst{position:absolute;inset:0;width:100%;height:100%;z-index:41;pointer-events:none}
 #mm-stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

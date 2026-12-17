@@ -91,6 +91,7 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 시안·참고 그림: review/ (git 제외). 큰 원본 그림: assets/home2/ (git 제외).
 - 폰에서 확인 남은 것: 블록 바닥 경고 시간, 소리, 실제 플레이 느낌, 슈팅 난이도·폭탄 드롭 빈도. 알려진 작은 문제: 320 폭에서 홈 기록 줄 숫자 잘림.
 - 남은 아이디어: 구역 재도전·오늘의 도전. 홈 메인 화면이 바뀌면 대장 플레이 미리 보기 사진도 같이 교체.
+- 보류(2026-12-18): 뱀 게임(스네이크) 제안. 흔한 건 괜찮지만 폰 조작이 걱정이라 보류. 추천안은 손가락 따라가기(자유 이동)에 쉬움 보정(벽 통과, 몸에 닿으면 꼬리만 잘림). 다시 꺼내면 A(손가락 따라가기)와 C(방향 단추 4개) 네모 비교판부터 만들기.
 - 아래는 날짜순 변경 기록(최신은 맨 아래).
 
 ## 2026-11-29 별빛 아이템 조준·발동 연출, 다음 블록 위치 (클로드 지휘 · 코덱스 작업)
@@ -309,8 +310,9 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 
 - 1.80 (2026-12-15): 별빛 블록 — 완주하면 제목 '<난이도> N단계 완주! 축하해요', 큰 단추가 다음 난이도 도전(쉬움→보통→어려움, record.difficulty도 바꿈, 어려움은 다시 도전), 화면 전체 폭죽 winFireworks()(body에 붙인 canvas, 14발 약 5초, 낮은 '펑' clearTone, 축하 카드 부분은 clip으로 비킴, 나가기·시작 때 stopWinFireworks). 어려움은 20단계(120줄): levelCount()/finishLinesFor(), fallTimes 11~20단계 175→130, 11~21단계 바닥 올라오기는 10단계와 같음, 어려움 시작 때 큰 안내 '어려움 시작! 20단계까지 가요'(#sb-notice.sb-hard-start). 어려움 예전 60줄 최단 기록은 byDifficulty.hard.bestTime10으로 옮겨 보관(levels20 표시). 시험 페이지 review/블록완주시험.html(__sbFinish, __sbFns). 버블건 토끼 동작 그림(사용자): assets/sprites/bubble-rabbit-moves.png(180×182 6칸 = 시안 ①②③④⑤⑧). 서기 0, 걷기 [0,1,0,2](p.moved/.6), 착지 3(p.land), 공중 4, 쏜 직후 0.14초 5(p.shotPose), 죽음·거품 속 0. 크기 1.8913칸, 기준 x .5153·발 .989. 착지 찌그러짐 .8→.4. 옛 bubble-rabbit.png는 대신 쓰는 그림으로 남김.
 - 1.81 (2026-12-15): 지뢰찾기 음악 — BGM_LIST(Spark Rush .25 / Cloud Circuit .21, 둘 다 117 BPM)를 판마다 번갈아(switchBgm, 새 판 = state가 바뀔 때), 한 판 안에서는 한 곡만(사용자: 도중에 바뀌면 놀람), 새 판은 곡의 0~80% 아무 곳에서 시작, 끝나면 3초(BGM_REST) 쉬고 같은 곡 처음부터(loop=false+ended). 미리보기 서버(127.0.0.1:5178)는 Range를 못 받아 중간 시작 시험이 안 됨 → 한 파일판(moonlight-arcade.html)으로 시험. 블록 어려움 곡 = assets/blocks/starlight-stage-hard.mp3(Sci-fi Puzzle Title, MintoDog, opengameart.org, CC0, 96kbps, 원곡 평균 음량 -18.3dB에 맞춤), musicByDifficulty {hard:3, normal:1, easy:2}. 사용자: 후보곡은 지금 곡보다 빠르면(바쁨) 싫고, 느리면 처진다 → 110~120 BPM 밝은 곡. 시험이 끝나면 음악 끄고 시험 창 닫기(브라우저 창에서 음악이 계속 나와 사용자가 놀람).
+- 1.82 (2026-12-18): 지뢰찾기 성공 큰 글씨(#mm-big)의 -webkit-text-stroke를 그림자 여러 겹 테두리로 바꿈(폰 한글 글꼴은 획 겹친 곳에 줄이 보임 → 앞으로 한글 큰 글씨 테두리는 text-stroke 금지, 쓰려면 paint-order:stroke fill). 버블건 30판(마지막 판) 클리어 = finale(): 불꽃 5번(0.6초 간격)·팡파르 화음·축하 띠 #bub-sub(점수, 2바퀴째 표시), 약 6초 뒤 다음 바퀴(stageClear의 wait 4200). 시험: review/버블시험.html에서 __bubStage(30)·__bubClear().
 
-## 다음 창 시작 안내 (2026-12-15, 버전 1.81)
+## 다음 창 시작 안내 (2026-12-18, 버전 1.82)
 - 이 창(버블건 창)은 사용자 지시로 닫음. 다음 달빛 오락실 일은 새 메인 창에서 이 파일을 읽고 시작한다.
 - 지금 게임: 달토끼 슈팅(js/moon-rabbit.js), 별빛 블록(js/starlight-blocks.js), 별빛 지뢰찾기(js/moon-mines.js), 달토끼 버블건(js/moon-bubble.js). 개구리 점프는 홈에서 뺌(1.73).
 - 올리기: 버전 +0.01(js/version.js 판·한 줄 설명, index.html의 ?v= 9곳), `node build_offline.js`(ok: 9 scripts, 91 assets), 내가 고친 파일만 git add, 사용자가 "올려 줘"라고 할 때만. 화면 모양이 바뀌면 폰 크기 사진 먼저.
