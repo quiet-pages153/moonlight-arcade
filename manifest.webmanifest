@@ -2,7 +2,7 @@
   "name": "달빛 오락실",
   "short_name": "달빛 오락실",
   "lang": "ko",
-  "id": "./",
+  "id": "/moonlight-arcade/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
