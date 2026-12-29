@@ -96,6 +96,7 @@ if(online){
 const blocksRecordKey='moonlight-starlight-blocks-v1';
 const minesRecordKey='moonlight-mines-v1';
 const bubbleRecordKey='moonlight-bubble-v1';
+const logicRecordKey='moonlight-logic-v1';
 const homeCardKey='moonlight-arcade.home-card';
 const gameCards=[...document.querySelectorAll('[data-game]')];
 function readBlocksRecord(){
@@ -110,11 +111,13 @@ function refreshHomeRecords(){
   const blocks=recordGame==='blocks';
   const mines=recordGame==='mines';
   const bubble=recordGame==='bubble';
+  const logic=recordGame==='logic';
   get('home-rabbit-records').hidden=!rabbit;
   get('home-block-records').hidden=!blocks;
   get('home-mines-records').hidden=!mines;
   get('home-bubble-records').hidden=!bubble;
-  get('home-pending-records').hidden=rabbit||blocks||mines||bubble;
+  get('home-logic-records').hidden=!logic;
+  get('home-pending-records').hidden=rabbit||blocks||mines||bubble||logic;
   get('album').hidden=!rabbit;
   if(!rabbit){
     get('collection').hidden=true;
@@ -137,6 +140,12 @@ function refreshHomeRecords(){
     try { saved=JSON.parse(localStorage.getItem(bubbleRecordKey))||{}; } catch {}
     get('home-bubble-score').textContent=Number(saved.bestScore||0).toLocaleString('ko-KR');
     get('home-bubble-stage').textContent=Number(saved.bestStage||0).toLocaleString('ko-KR');
+  }
+  if(logic){
+    let done=[];
+    try { const all=JSON.parse(localStorage.getItem(logicRecordKey))?.done||{}; done=(window.moonlightLogicPuzzles||[]).map(p=>all[p.id]).filter(d=>d&&d.stars>=1&&d.stars<=3); } catch {}
+    get('home-logic-count').textContent=done.length+'/'+(window.moonlightLogicPuzzles?.length||60);
+    get('home-logic-stars').textContent='★ '+done.reduce((sum,d)=>sum+(Number(d?.stars)||0),0);
   }
   if(mines){
     let saved={};
@@ -176,14 +185,18 @@ for(const card of gameCards){
     recordGame=id;
     try { localStorage.setItem(homeCardKey,id); } catch {}
     refreshHomeRecords();
-    for(const option of gameCards)option.setAttribute('aria-pressed',String(option===card));
     const game=miniGames[id];
+    for(const option of gameCards){
+      option.setAttribute('aria-pressed',String(option===card));
+      option.classList.toggle('armed',option===card&&Boolean(game?.start));
+    }
     if (selectedCard !== card || !game?.start) {
       selectedCard = card;
       return;
     }
     selectedCard = null;
     card.setAttribute('aria-pressed','false');
+    card.classList.remove('armed');
     if(id==='rabbit'&&game.unlocked?.()){
       get('home').inert=true;
       get('difficulty').hidden=false;
