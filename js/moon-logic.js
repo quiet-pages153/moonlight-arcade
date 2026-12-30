@@ -227,7 +227,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 let state = null, tiles = [], rowClues = [], colClues = [], press = null, clock = 0, pending = [], bookTier = 'easy', bookFrom = 'diff';
 
 /* ---------- 소리 ---------- */
-const BGM_LIST = [["assets/blocks/starlight-cloud-circuit.mp3", .17], ["assets/audio/friend-loop.mp3", .2]];
+const BGM_LIST = [["assets/audio/logic-attic.mp3", .15]]; // 별 헤는 다락방(직접 지은 곡, 사용자가 고름)
 const bgms = typeof Audio === 'function' ? BGM_LIST.map(([src, volume]) => { const a = new Audio(src); a.volume = volume; a.preload = 'none'; return a; }) : [];
 let bgmIndex = Math.floor(Math.random() * BGM_LIST.length), bgmGame = null, bgmRest = 0, audio, speaker = null;
 bgms.forEach(a => a.addEventListener('ended', () => {

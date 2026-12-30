@@ -187,7 +187,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 let state = null, pending = [], clock = 0, bookFrom = 'diff';
 
 /* ---------- 소리 ---------- */
-const BGM_LIST = [["assets/audio/friend-loop.mp3", .2], ["assets/blocks/starlight-cloud-circuit.mp3", .17]];
+const BGM_LIST = [["assets/audio/cards-hop.mp3", .14]]; // 깡충깡충(직접 지은 곡, 사용자가 고름)
 const bgms = typeof Audio === 'function' ? BGM_LIST.map(([src, volume]) => { const a = new Audio(src); a.volume = volume; a.preload = 'none'; return a; }) : [];
 let bgmIndex = Math.floor(Math.random()*BGM_LIST.length), bgmGame = null, bgmRest = 0, audio, speaker = null;
 bgms.forEach(a => a.addEventListener('ended', () => {
