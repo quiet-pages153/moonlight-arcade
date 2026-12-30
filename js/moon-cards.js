@@ -1,14 +1,14 @@
 (() => {
 'use strict';
 // 카드 뒤집기 (2026-12-29). 기획은 moonlight-arcade-handoff.md 1.84절.
-// 규칙: 짝은 언제나 같은 단에 있고 단마다 뒷면 색이 다르다. 그래서 어떤 순서로 풀어도 막히지 않는다.
+// 규칙: 짝은 대부분 같은 단에 있고 몇 쌍(mix)은 윗단과 바로 아랫단에 나뉘어 있다. 나눌 때 끝까지 풀리는 판인지 확인한다(deck).
 // 지는 일은 없다. 이미 본 카드로 틀렸을 때만 실수로 세고, 실수가 쌓이면 별이 줄어든다.
 const place = (cols, rows, off, skip) => Array.from({length: cols*rows}, (_, i) => [i % cols + off, Math.floor(i/cols) + off]).filter(([x, y]) => !skip || x !== skip[0] || y !== skip[1]);
-// w·h 판 크기(카드 수), layers 아래 단부터 카드 자리, ships 우주선 토끼 최대 수, peeks 살짝 보기, slip [별 3개 실수 한도, 별 2개 한도]
+// w·h 판 크기(카드 수), layers 아래 단부터 카드 자리, ships 우주선 토끼 최대 수, peeks 살짝 보기, slip [별 3개 실수 한도, 별 2개 한도], mix [k] k단과 k+1단에 나뉜 짝 수, glimpse 새로 열린 카드를 보여 주는 시간(ms)
 const TIERS = {
-  easy: {name: '쉬움', info: '한 면 12장', w: 3, h: 4, layers: [place(3, 4, 0)], ships: 1, peeks: 1, slip: [2, 5]},
-  normal: {name: '보통', info: '2단 24장', w: 4, h: 4, layers: [place(4, 4, 0), place(3, 3, .5, [1.5, 1.5])], ships: 2, peeks: 2, slip: [4, 9]},
-  hard: {name: '어려움', info: '3단 38장', w: 4, h: 5, layers: [place(4, 5, 0), place(3, 4, .5), place(2, 3, 1)], ships: 6, peeks: 3, slip: [6, 14]}
+  easy: {name: '쉬움', info: '한 면 12장', w: 3, h: 4, layers: [place(3, 4, 0)], ships: 1, peeks: 1, mix: [], glimpse: 0, slip: [2, 5]},
+  normal: {name: '보통', info: '2단 24장', w: 4, h: 4, layers: [place(4, 4, 0), place(3, 3, .5, [1.5, 1.5])], ships: 2, peeks: 2, mix: [2], glimpse: 2000, slip: [4, 9]},
+  hard: {name: '어려움', info: '3단 38장', w: 4, h: 5, layers: [place(4, 5, 0), place(3, 4, .5), place(2, 3, 1)], ships: 6, peeks: 3, mix: [2, 2], glimpse: 2500, slip: [6, 14]}
 };
 // 숨은 그림. 출시 뒤 id 변경 금지(기록이 끊긴다)
 const PICS = [
@@ -16,20 +16,23 @@ const PICS = [
   {id: 'candy', tier: 'easy', name: '별사탕 가게', src: "assets/sprites/card-02.jpg"},
   {id: 'carrot', tier: 'easy', name: '당근밭의 밤', src: "assets/sprites/card-03.jpg"},
   {id: 'picnic', tier: 'easy', name: '구름 위 소풍', src: "assets/sprites/card-04.jpg"},
+  {id: 'umbrella', tier: 'easy', name: '비 오는 날 산책', src: "assets/sprites/card-13.jpg"},
   {id: 'spa', tier: 'normal', name: '오로라 온천', src: "assets/sprites/card-05.jpg"},
   {id: 'arcade', tier: 'normal', name: '달빛 오락실', src: "assets/sprites/card-06.jpg"},
   {id: 'camp', tier: 'normal', name: '별똥별 캠핑', src: "assets/sprites/card-07.jpg"},
   {id: 'fishing', tier: 'normal', name: '은하수 낚시', src: "assets/sprites/card-08.jpg"},
+  {id: 'sea', tier: 'normal', name: '바닷속 조개 마을', src: "assets/sprites/card-14.jpg"},
   {id: 'library', tier: 'hard', name: '마법사의 서재', src: "assets/sprites/card-09.jpg"},
   {id: 'snow', tier: 'hard', name: '눈 내리는 달 마을', src: "assets/sprites/card-10.jpg"},
   {id: 'park', tier: 'hard', name: '별빛 놀이공원', src: "assets/sprites/card-11.jpg"},
-  {id: 'whale', tier: 'hard', name: '우주 고래 여행', src: "assets/sprites/card-12.jpg"}
+  {id: 'whale', tier: 'hard', name: '우주 고래 여행', src: "assets/sprites/card-12.jpg"},
+  {id: 'market', tier: 'hard', name: '달빛 야시장', src: "assets/sprites/card-15.jpg"}
 ];
-// 카드 그림: assets/sprites/card-faces.png 안의 순서(가로 8칸). 앞 6개가 우주선 토끼
+// 카드 그림: assets/sprites/card-faces.webp 안의 순서(가로 8칸). 앞 6개가 우주선 토끼
 const FACES = ['달토끼 우주선', '초록 우주선', '파란 우주선', '노란 로켓', '초승달 우주선', '분홍 우주선', '버블건 토끼', '화가 토끼',
-  '번개 박쥐', '마법사 토끼', '번개 구름', '불꽃 고슴도치', '초록 젤리', '분홍 해파리', '달팽이', '심술 초승달',
+  '번개 박쥐', '번개 구름', '불꽃 고슴도치', '초록 젤리', '분홍 해파리', '달팽이', '심술 초승달',
   '보라 나방', '별똥별', '보라 별', '떡', '당근', '별사탕 병', '우주 펭귄', '아기 고래',
-  '아기 여우', '아기 고양이', '버섯', '선물 상자', '무지개', '딸기 케이크', '병아리'];
+  '아기 여우', '아기 고양이', '버섯', '선물 상자', '무지개', '딸기 케이크', '병아리', '보름달'];
 const SHIPS = 6, FACE_COLS = 8, FACE_ROWS = 4, REST_EVERY = 3;
 const TINTS = ['#ffe3ee', '#dff3ff', '#fff0c4', '#e3f7dc', '#ece2ff', '#ffe6d2'];
 const KEY = 'moonlight-cards-v1';
@@ -46,7 +49,7 @@ for (const p of PICS) {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(records)); } catch {} }
 
-const ART = {sky: "assets/sprites/bg-sky.png", rabbit: "assets/sprites/card-rabbit.png", faces: "assets/sprites/card-faces.png"};
+const ART = {sky: "assets/sprites/bg-sky.png", rabbit: "assets/sprites/card-rabbit.webp", faces: "assets/sprites/card-faces.webp"};
 // 뒷면: 단마다 색만 다르고 달과 별 무늬는 같다
 const back = (a, b) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120' preserveAspectRatio='none'><rect width='100' height='120' rx='13' fill='#2a1240'/><rect x='3' y='3' width='94' height='114' rx='11' fill='#ffdc74'/><rect x='8' y='8' width='84' height='104' rx='8' fill='${a}'/><path d='M60 34a28 28 0 1 0 14 44a24 24 0 1 1-14-44z' fill='#ffdc74'/><path d='M67 42l3.5 9.500 9.500 3.500-9.500 3.500-3.500 9.500-3.500-9.500-9.500-3.500 9.500-3.500z' fill='#fff'/><path d='M20 15l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM80 91l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM80 15l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM20 91l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='${b}'/></svg>`)}")`;
 const style = document.createElement('style');
@@ -72,6 +75,9 @@ main:has(#mc-game:not([hidden])){width:100%;border-inline:0}
 #mc-board>b:nth-of-type(1){left:-6px;top:-6px}#mc-board>b:nth-of-type(2){right:-6px;top:-6px}#mc-board>b:nth-of-type(3){left:-6px;bottom:-6px}#mc-board>b:nth-of-type(4){right:-6px;bottom:-6px}
 #mc-tag{position:absolute;z-index:40;left:50%;top:calc(100% + 7px);translate:-50% 0;height:30px;padding:0 14px;display:flex;align-items:center;gap:9px;border-radius:5px;background:linear-gradient(#ffe7a0,#e2a03a);box-shadow:inset 0 0 0 2px #fff3c4,0 0 0 2px #5a2d12,0 5px 10px #0008;color:#3a1a08;font-size:16px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
 #mc-left,#mc-time{font-size:14px;font-weight:800}
+/* 맨 아래 단 자리마다 깔린 가림판: 그 자리의 짝을 맞춰야 걷히고 숨은 그림이 보인다 */
+.mc-slot{position:absolute;z-index:0;background:#241043;transition:opacity .4s}
+.mc-slot.off{opacity:0}
 .mc-card{position:absolute;padding:0;border:0;background:none;perspective:600px;transition:filter .3s}
 .mc-in{position:absolute;inset:1.5px;transform-style:preserve-3d;transition:transform .28s cubic-bezier(.3,.7,.3,1.15)}
 .mc-in>*{position:absolute;inset:0;border-radius:13%/11%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -81,11 +87,11 @@ main:has(#mc-game:not([hidden])){width:100%;border-inline:0}
 .mc-card[data-z="2"] .mc-back{background-image:${back('#cf3f86', '#ffb6d8')}}
 /* 그림자는 filter로 주지 않는다: 3D가 납작해져 앞면이 안 보인다 */
 .mc-card:not([data-z="0"]) .mc-back{box-shadow:0 5px 6px #000b}
-.mc-face{transform:rotateY(180deg);display:grid;place-items:center;background:var(--tint);box-shadow:inset 0 0 0 2px #2a1240,inset 0 0 0 5px #fff8ea,0 5px 6px #0008}
+.mc-face{transform:rotateY(180deg);display:grid;place-items:center;border:2px solid #2a1240;background:var(--tint) padding-box;box-shadow:inset 0 0 0 3px #fff8ea,0 5px 6px #0008}
 .mc-face::after{content:'';width:80%;aspect-ratio:1;background:url("${ART.faces}") var(--at)/${FACE_COLS*100}% ${FACE_ROWS*100}% no-repeat}
 .mc-card.open .mc-in{transform:rotateY(180deg)}
 .mc-card.shut{filter:brightness(.45) saturate(.7)}
-.mc-card.pick .mc-face{box-shadow:inset 0 0 0 2px #2a1240,inset 0 0 0 6px #ffb52e}
+.mc-card.pick .mc-face{box-shadow:inset 0 0 0 4px #ffb52e}
 .mc-card.free{animation:mc-free .55s}
 .mc-card.deal{animation:mc-deal .4s var(--d,0ms) backwards}
 .mc-card.miss{animation:mc-shake .35s}
@@ -145,11 +151,11 @@ main:has(#mc-game:not([hidden])){width:100%;border-inline:0}
 #mc-booktop{display:flex;align-items:center;gap:8px}
 #mc-booktop strong{font-size:20px;font-weight:900;color:#ffdc74}
 #mc-bookin h3{margin:12px 0 4px;font-size:16px;font-weight:900;color:#fff}
-.mc-shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.mc-pic{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:0;background:none;color:#fff;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #170730,0 0 6px #170730}
+.mc-shelf{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.mc-pic{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:0;background:none;color:#fff;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #170730,0 0 6px #170730}
 .mc-pic .art{width:100%;aspect-ratio:2/3;margin-bottom:8px;display:grid;place-items:center;background:#1b0f36 center/cover no-repeat;box-shadow:0 0 0 2px #ffe9a6,0 0 0 5px #e9a93c,0 0 0 6px #5a2d12;font-size:32px;font-weight:900}
 .mc-pic .art.q{color:#a58fd6;box-shadow:0 0 0 2px #7d6390,0 0 0 5px #523c6c,0 0 0 6px #241238}
-.mc-pic em{font-style:normal;color:#ffdc74;letter-spacing:1px}
+.mc-pic em{font-style:normal;color:#ffdc74}
 #mc-viewin{display:flex;flex-direction:column;align-items:center;gap:20px}
 #mc-viewin img{display:block;max-width:min(100%,440px);max-height:calc(100dvh - 130px);box-shadow:0 0 0 2px #4b230f,0 0 0 4px #ffe9a6,0 0 0 9px #e9a93c,0 0 0 12px #5a2d12}
 #mc-viewin .mc-row{width:min(100%,300px)}
@@ -298,18 +304,33 @@ function pickFaces(number, ships) {
   return shuffle([...rest.slice(0, Math.max(0, number - crew.length)), ...crew]).slice(0, number);
 }
 const starsFor = (tier, slips) => slips <= TIERS[tier].slip[0] ? 3 : slips <= TIERS[tier].slip[1] ? 2 : 1;
-function covered(card) { return state.cards.some(c => (!c.gone || c.leaving) && c.z > card.z && Math.abs(c.x - card.x) < 1 && Math.abs(c.y - card.y) < 1); }
+const over = (c, card) => c.z > card.z && Math.abs(c.x - card.x) < 1 && Math.abs(c.y - card.y) < 1; // c가 card 위에 걸쳐 있나
+function covered(card) { return state.cards.some(c => (!c.gone || c.leaving) && over(c, card)); }
+function solvable(cards) { // 그림마다 두 장뿐이라, 열린 짝을 아무 순서로 치워도 결과가 같다 → 한 번만 풀어 보면 된다
+  let left = cards;
+  while (left.length) {
+    const open = left.filter(a => !left.some(b => over(b, a))), pair = open.filter(a => open.some(b => b !== a && b.face === a.face));
+    if (!pair.length) return false;
+    left = left.filter(c => !pair.includes(c));
+  }
+  return true;
+}
+function deck(tier) {
+  const total = tier.layers.reduce((s, l) => s + l.length, 0), faces = pickFaces(total/2, tier.ships);
+  for (let t = 0; ; t++) {
+    const pool = shuffle([...faces]), hands = tier.layers.map(() => []);
+    if (t < 200) tier.mix.forEach((n, z) => { for (let k = 0; k < n; k++) { const f = pool.pop(); hands[z].push(f); hands[z + 1].push(f); } });
+    tier.layers.forEach((spots, z) => { while (hands[z].length < spots.length) { const f = pool.pop(); hands[z].push(f, f); } shuffle(hands[z]); });
+    const cards = tier.layers.flatMap((spots, z) => spots.map(([x, y], k) => ({x, y, z, face: hands[z][k], gone: false, seen: false, node: null})));
+    if (solvable(cards)) return cards;
+  }
+}
 const freeCards = () => state.cards.filter(c => !c.gone && !covered(c));
 
 function begin(pic) {
   cleanup();
-  const tier = TIERS[pic.tier], total = tier.layers.reduce((s, l) => s + l.length, 0), faces = pickFaces(total/2, tier.ships);
-  let used = 0;
-  const cards = tier.layers.flatMap((spots, z) => {
-    const own = shuffle(faces.slice(used, used += spots.length/2).flatMap(f => [f, f])); // 짝은 같은 단 안에서만
-    return spots.map(([x, y], k) => ({x, y, z, face: own[k], gone: false, seen: false, node: null}));
-  });
-  state = {pic, tier: pic.tier, cards, first: null, wrong: null, wrongTimer: 0, lock: true, slips: 0, combo: 0, peeks: tier.peeks, left: total/2, time: 0, since: null, phase: 'playing', cursor: null};
+  const tier = TIERS[pic.tier], cards = deck(tier);
+  state = {pic, tier: pic.tier, cards, first: null, wrong: null, wrongTimer: 0, lock: true, slips: 0, combo: 0, peeks: tier.peeks, left: cards.length/2, time: 0, since: null, phase: 'playing', cursor: null};
   records.tier = pic.tier; records.last = pic.id; save();
   board.className = ''; board.style.backgroundImage = 'none'; new Image().src = pic.src; // 카드가 다 깔린 뒤에 그림을 놓는다(미리 보이지 않게)
   const tag = document.createElement('div'); tag.id = 'mc-tag'; tag.innerHTML = '<span id="mc-level"></span><span id="mc-left"></span><span id="mc-time"></span>';
@@ -319,6 +340,7 @@ function begin(pic) {
     n.style.setProperty('--at', `${c.face % FACE_COLS/(FACE_COLS - 1)*100}% ${Math.floor(c.face/FACE_COLS)/(FACE_ROWS - 1)*100}%`);
     n.innerHTML = '<span class="mc-in"><span class="mc-back"></span><span class="mc-face"></span></span>'; return n;
   }));
+  for (const c of cards) if (!c.z) { c.slot = document.createElement('div'); c.slot.className = 'mc-slot'; board.prepend(c.slot); }
   for (const k of ['overlay', 'diff', 'book', 'view', 'result']) el(k).hidden = true;
   el('stage').inert = false; el('floor').className = ''; el('peek').hidden = false; el('stars').hidden = false;
   el('level').textContent = tier.name; mood(''); say('');
@@ -331,7 +353,7 @@ function deal() { // 카드를 깔고 맨 위 단을 잠깐 보여 준다
     board.style.backgroundImage = `url("${game.pic.src}")`; game.cards.forEach(c => c.node.classList.remove('deal'));
     reveal(game.tier === 'easy' ? 2600 : 2200, () => {
       const layered = TIERS[game.tier].layers.length > 1;
-      say(layered ? '뒷면 색이 같은 카드끼리 짝이에요!' : '같은 그림 두 장을 찾아요!', layered, layered ? 6000 : 4000);
+      say(layered ? '짝이 아래 단에 숨어 있기도 해요!' : '같은 그림 두 장을 찾아요!', layered, layered ? 6000 : 4000);
     });
   }, 1250);
 }
@@ -340,17 +362,20 @@ function layout() {
   const {w, h} = TIERS[state.tier], trim = 15;
   const cw = Math.max(30, Math.floor(Math.min(112, (space.clientWidth - trim*2)/w, (space.clientHeight - trim*2 - 23)/h*5/6))), ch = Math.floor(cw*6/5);
   board.style.width = cw*w + 'px'; board.style.height = ch*h + 'px';
+  for (const c of state.cards) if (c.slot) c.slot.style.cssText = `left:${c.x*cw}px;top:${c.y*ch}px;width:${cw}px;height:${ch}px`;
   for (const c of state.cards) c.node.style.cssText += `;left:${c.x*cw}px;top:${c.y*ch - c.z*3}px;width:${cw}px;height:${ch}px;z-index:${c.z*8 + 1}`;
 }
 new ResizeObserver(layout).observe(space);
-function refresh() {
+function refresh() { // 새로 열린 카드를 돌려준다
+  const fresh = [];
   for (const c of state.cards) {
     if (c.gone) continue;
     const shut = covered(c), was = c.node.classList.contains('shut');
     c.node.classList.toggle('shut', shut);
-    if (was && !shut) { c.node.classList.remove('free'); void c.node.offsetWidth; c.node.classList.add('free'); }
+    if (was && !shut) { fresh.push(c); c.node.classList.remove('free'); void c.node.offsetWidth; c.node.classList.add('free'); }
     label(c);
   }
+  return fresh;
 }
 function label(c) {
   const shut = c.node.classList.contains('shut'), open = c.node.classList.contains('open');
@@ -368,13 +393,17 @@ function turn(c, open) { c.node.classList.toggle('open', open); label(c); }
 function reveal(ms, done) { // 열 수 있는 카드를 잠깐 보여 준다. 본 것으로 세지 않아서 실수가 늘지 않는다
   const game = state, list = freeCards().filter(c => c !== game.first);
   game.lock = true; list.forEach((c, k) => later(() => turn(c, true), k*25));
-  let left = ms + list.length*25; // 창을 열어 둔 동안에는 시간이 줄지 않는다
-  const tick = () => {
-    if (playable()) left -= 100;
-    if (left > 0) { later(tick, 100); return; }
-    list.forEach(c => turn(c, false)); later(() => { game.lock = false; done?.(); }, 260);
-  };
+  list.forEach(c => { c.glimpse = false; });
+  hold(ms + list.length*25, () => { list.forEach(c => turn(c, false)); later(() => { game.lock = false; done?.(); }, 260); });
+}
+function hold(ms, fn) { // 창을 열어 둔 동안에는 시간이 줄지 않는다
+  let left = ms;
+  const tick = () => { if (playable()) left -= 100; if (left > 0) later(tick, 100); else fn(); };
   later(tick, 100);
+}
+function glimpse(list) { // 위 카드가 사라져 새로 열린 카드를 잠깐 보여 준다. 그동안에도 누를 수 있다
+  list.forEach(c => { c.glimpse = true; turn(c, true); });
+  if (list.length) hold(TIERS[state.pic.tier].glimpse, () => list.forEach(c => { if (c.glimpse) { c.glimpse = false; turn(c, false); } }));
 }
 function peek() {
   if (!playable() || state.lock || !state.peeks) return;
@@ -392,8 +421,7 @@ function flip(c) {
   if (c === state.first) return;
   if (covered(c)) { nudge(c.node); sound.no(); say('위에 놓인 카드부터 열어요', false, 2200); return; }
   const first = state.first;
-  if (first && first.z !== c.z) { nudge(c.node); nudge(first.node); sound.no(); say('뒷면 색이 같은 카드끼리 짝이에요', true, 2600); return; }
-  runClock(); turn(c, true); c.node.classList.add('pick'); state.cursor = c; showCursor(); sound.flip(c.face);
+  c.glimpse = false; runClock(); turn(c, true); c.node.classList.add('pick'); state.cursor = c; showCursor(); sound.flip(c.face);
   if (!first) { state.first = c; return; }
   state.first = null;
   if (first.face === c.face) match(first, c); else miss(first, c);
@@ -405,16 +433,16 @@ function match(a, b) {
   later(() => {
     for (const c of [a, b]) {
       c.node.style.zIndex = 30; c.node.classList.add('hit'); const [x, y] = center(c.node);
-      later(() => burst(x, y, Math.min(34, 18 + combo*4), 8 + Math.min(4, combo), 26), 140);
+      later(() => c.slot?.classList.add('off'), 160); later(() => burst(x, y, Math.min(34, 18 + combo*4), 8 + Math.min(4, combo), 26), 140);
     }
     sound.match(combo); showLeft(); mood('happy', 1000);
     if (combo > 1) { big(combo + '연속!', true); say(combo + '번 연속으로 맞았어요!', true, 1800); } else say(CHEERS[game.left % CHEERS.length], false, 1500);
-    later(() => { a.leaving = b.leaving = false; a.node.remove(); b.node.remove(); refresh(); if (last) win(); else if (game.cards.every(c => c.gone || c.z < a.z)) say('한 단을 다 걷어 냈어요!', true, 2200); }, 520);
+    later(() => { a.leaving = b.leaving = false; a.node.remove(); b.node.remove(); glimpse(refresh()); if (last) win(); else if (Math.max(a.z, b.z) && game.cards.every(c => c.gone || c.z < Math.max(a.z, b.z))) say('한 단을 다 걷어 냈어요!', true, 2200); }, 520);
   }, 260);
 }
 function miss(a, b) {
   const game = state, mate = c => game.cards.find(m => m !== c && m.face === c.face);
-  const known = b.seen || mate(a).seen; // 이미 본 카드로 풀 수 있었는데 틀렸을 때만 실수
+  const buried = covered(mate(a)), known = !buried && (b.seen || mate(a).seen); // 이미 본 카드로 풀 수 있었는데 틀렸을 때만 실수. 짝이 아래에 깔려 있으면 실수가 아니다
   const before = starsFor(game.tier, game.slips);
   a.seen = b.seen = true; game.combo = 0; game.wrong = [a, b]; if (known) game.slips++;
   const lost = starsFor(game.tier, game.slips) < before;
@@ -425,6 +453,7 @@ function miss(a, b) {
   later(() => {
     if (known) { sound.slip(); mood('shock', 1100); } else sound.miss();
     if (lost) { showStars(true); say('별이 하나 줄었어요. 천천히 떠올려 봐요', true, 2600); }
+    else if (buried) say(FACES[a.face] + ' 짝은 아래에 숨어 있어요!', true, 2400);
     else say(known ? '아까 본 카드예요. 떠올려 봐요!' : '괜찮아요, 자리를 기억해 두세요', false, 2000);
   }, 280);
   game.wrongTimer = later(() => { if (state === game) settle(); }, 1250);
@@ -571,6 +600,6 @@ el('pause').onclick = pause; el('peek').onclick = peek;
 el('bookopen').onclick = () => openBook(state.phase === 'playing' ? 'play' : 'result');
 el('bookback').onclick = closeBook;
 document.addEventListener('visibilitychange', () => { if (document.hidden && playable()) pause(); else syncMusic(); });
-if (location.pathname.includes('/review/')) window.__mc = {state: () => state, records, PICS, play: id => play(PICS.find(p => p.id === id)), covered, flip, TIERS, FACES};
+if (location.pathname.includes('/review/')) window.__mc = {state: () => state, records, PICS, play: id => play(PICS.find(p => p.id === id)), covered, flip, deck, TIERS, FACES};
 window.moonlightArcade.register('cards', {start});
 })();
