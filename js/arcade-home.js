@@ -98,6 +98,7 @@ const minesRecordKey='moonlight-mines-v1';
 const bubbleRecordKey='moonlight-bubble-v1';
 const logicRecordKey='moonlight-logic-v1';
 const cardsRecordKey='moonlight-cards-v1';
+const hiddenRecordKey='moonlight-hidden-v1';
 const homeCardKey='moonlight-arcade.home-card';
 const gameCards=[...document.querySelectorAll('[data-game]')];
 function readBlocksRecord(){
@@ -114,13 +115,15 @@ function refreshHomeRecords(){
   const bubble=recordGame==='bubble';
   const logic=recordGame==='logic';
   const cards=recordGame==='cards';
+  const hidden=recordGame==='hidden';
   get('home-rabbit-records').hidden=!rabbit;
   get('home-block-records').hidden=!blocks;
   get('home-mines-records').hidden=!mines;
   get('home-bubble-records').hidden=!bubble;
   get('home-logic-records').hidden=!logic;
   get('home-cards-records').hidden=!cards;
-  get('home-pending-records').hidden=rabbit||blocks||mines||bubble||logic||cards;
+  get('home-hidden-records').hidden=!hidden;
+  get('home-pending-records').hidden=rabbit||blocks||mines||bubble||logic||cards||hidden;
   get('album').hidden=!rabbit;
   if(!rabbit){
     get('collection').hidden=true;
@@ -155,6 +158,12 @@ function refreshHomeRecords(){
     try { done=Object.values(JSON.parse(localStorage.getItem(cardsRecordKey))?.done||{}).filter(d=>d&&d.stars>=1&&d.stars<=3&&Number.isFinite(d.time)); } catch {}
     get('home-cards-count').textContent=done.length+'/15';
     get('home-cards-stars').textContent='★ '+done.reduce((sum,d)=>sum+Math.floor(Number(d.stars)),0);
+  }
+  if(hidden){
+    let done=[];
+    try { const all=JSON.parse(localStorage.getItem(hiddenRecordKey))?.done||{}; done=['easy','normal','hard'].flatMap(t=>Object.values(all[t]||{})).filter(d=>d&&d.stars>=1&&d.stars<=3&&Number.isFinite(d.time)); } catch {}
+    get('home-hidden-count').textContent=done.length+'/45';
+    get('home-hidden-stars').textContent='★ '+done.reduce((sum,d)=>sum+Math.floor(Number(d.stars)),0);
   }
   if(mines){
     let saved={};

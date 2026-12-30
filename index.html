@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script src="js/version.js?v=1.86"></script>
+<script src="js/version.js?v=1.87"></script>
 <script>
 (function(){var ua=navigator.userAgent;if(!/KAKAOTALK/i.test(ua))return;var u=new URL(location.href);if(u.searchParams.get('from')==='kakao')return;u.searchParams.set('from','kakao');var t=u.href;
 if(/Android/i.test(ua)){location.href='intent://'+t.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(t)+';end';}
@@ -102,7 +102,7 @@ border:2px solid #a578d2;border-radius:16px;background:#25143e;color:#fff5ff;tex
 box-shadow:0 2px #a37bc6;font:800 14px/1.4 system-ui,sans-serif;white-space:nowrap}
 .visuallyHidden{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .signArt{display:block;width:100%;height:auto;filter:brightness(.78) saturate(.78)}
-.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(72px,16dvh,152px);gap:8px;margin-block:4px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(66px,calc(var(--app-h,100dvh)*.187 - 30px),152px);gap:8px;margin-block:4px}
 .tile{position:relative;isolation:isolate;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
 padding:0;border:0;border-radius:0;color:#fff1bd;line-height:1.15;font-weight:850;font-size:clamp(13px,4vw,20px);background:#ba6bf3;
 --edge:10px;clip-path:polygon(var(--edge) 0,calc(100% - var(--edge)) 0,100% var(--edge),100% calc(100% - var(--edge)),calc(100% - var(--edge)) 100%,var(--edge) 100%,0 calc(100% - var(--edge)),0 var(--edge))}
@@ -115,13 +115,14 @@ border:2px solid #9d55bd;border-radius:9px;clip-path:none;overflow:hidden;backgr
 .tiles .armed::after{content:"한 번 더 누르면 시작";position:absolute;left:50%;bottom:calc(clamp(25px,4.15dvh,34px) + 5px);transform:translateX(-50%);
 padding:3px clamp(4px,1.6vw,9px);border-radius:12px;background:#ffdc74;color:#2a1240;box-shadow:0 2px 8px #000a;font-size:clamp(12px,3.6vw,14px);font-weight:850;white-space:nowrap}
 .tileArt{display:block;width:100%;height:100%;min-height:0;object-fit:cover}
+@media(max-height:760px){.tileArt{padding-inline:16%}}
 .tileLabel{display:flex;align-items:center;justify-content:center;gap:4px;min-height:clamp(25px,4.15dvh,34px);padding:2px 1px;
 background:#2b123e;border-top:1px solid #82429f;white-space:nowrap}
 .tileLabel small{padding:1px 4px;color:#fff;border:1px solid #bd79dc;border-radius:7px;font-size:clamp(9px,2.8vw,12px)}
 .homeTools{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:3px 0 5px;color:#f1d6ff;
 --record-large:clamp(12px,3.6vw,16px);--record-small:clamp(11px,3vw,14px);font-size:var(--record-large)}
-#home-block-records,#home-mines-records,#home-bubble-records,#home-logic-records,#home-cards-records{display:flex;flex-wrap:wrap;gap:2px 9px;font-size:var(--record-small)}
-#home-block-records span,#home-mines-records span,#home-bubble-records span,#home-logic-records span,#home-cards-records span{white-space:nowrap}
+#home-block-records,#home-mines-records,#home-bubble-records,#home-logic-records,#home-cards-records,#home-hidden-records{display:flex;flex-wrap:wrap;gap:2px 9px;font-size:var(--record-small)}
+#home-block-records span,#home-mines-records span,#home-bubble-records span,#home-logic-records span,#home-cards-records span,#home-hidden-records span{white-space:nowrap}
 .homeTools{min-height:calc(1.25 * (var(--record-large) + var(--record-small)) + 8px)}
 .homeRecords{flex:1;min-width:0;text-align:left;line-height:1.25;font-variant-numeric:tabular-nums}
 .recordSummary{display:flex;align-items:center;gap:5px}
@@ -374,6 +375,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <button class="tile" data-game="bubble" aria-pressed="false"><img class="tileArt" src="assets/home/v3-icon-bubble.png" alt="" draggable="false"><span class="tileLabel">달토끼 버블건</span></button>
 <button class="tile" data-game="logic" aria-pressed="false"><img class="tileArt" src="assets/home/v3-icon-logic.png" alt="" draggable="false"><span class="tileLabel">별빛 네모로직</span></button>
 <button class="tile" data-game="cards" aria-pressed="false"><img class="tileArt" src="assets/home/v3-icon-cards.png" alt="" draggable="false"><span class="tileLabel">카드 뒤집기</span></button>
+<button class="tile" data-game="hidden" aria-pressed="false"><img class="tileArt" src="assets/home/v3-icon-hidden.png" alt="" draggable="false"><span class="tileLabel">숨은그림찾기</span></button>
 
 </div>
 <div class="homeTools">
@@ -386,6 +388,7 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="homeRecords" id="home-mines-records" hidden><span><b id="home-mines-level">쉬움</b></span><span>최단 시간 <b id="home-mines-time">—</b></span><span>최고 연속 <b id="home-mines-wins">0판</b></span></div>
 <div class="homeRecords" id="home-logic-records" hidden><span>모은 그림 <b id="home-logic-count">0</b></span><span>모은 별 <b id="home-logic-stars">0</b></span></div>
 <div class="homeRecords" id="home-cards-records" hidden><span>숨은 그림 <b id="home-cards-count">0</b></span><span>모은 별 <b id="home-cards-stars">0</b></span></div>
+<div class="homeRecords" id="home-hidden-records" hidden><span>그림첩 <b id="home-hidden-count">0</b></span><span>모은 별 <b id="home-hidden-stars">0</b></span></div>
 <div class="homeRecords" id="home-pending-records" hidden>준비 중</div>
 <button id="album" aria-expanded="false" aria-controls="collection">구조 도감</button>
 </div>
@@ -528,15 +531,17 @@ border-radius:2cqw;background:#172747;box-shadow:inset 0 0 0 1px #3456a3}
 <div class="soundButtons"><button id="soundMute" type="button">음소거</button><button id="vibrationToggle" aria-pressed="true" type="button">진동 켬</button><button id="soundDone" type="button">닫기</button></div>
 </dialog>
 </main>
-<script src="js/arcade-home.js?v=1.86"></script>
-<script src="js/game-guides.js?v=1.86"></script>
-<script src="js/firework-bank.js?v=1.86"></script>
-<script src="js/moon-rabbit.js?v=1.86"></script>
-<script src="js/starlight-blocks.js?v=1.86"></script>
-<script src="js/moon-mines.js?v=1.86"></script>
-<script src="js/moon-bubble.js?v=1.86"></script>
-<script src="js/logic-puzzles.js?v=1.86"></script>
-<script src="js/moon-logic.js?v=1.86"></script>
-<script src="js/moon-cards.js?v=1.86"></script>
-<script src="js/install-popup.js?v=1.86"></script>
+<script src="js/arcade-home.js?v=1.87"></script>
+<script src="js/game-guides.js?v=1.87"></script>
+<script src="js/firework-bank.js?v=1.87"></script>
+<script src="js/moon-rabbit.js?v=1.87"></script>
+<script src="js/starlight-blocks.js?v=1.87"></script>
+<script src="js/moon-mines.js?v=1.87"></script>
+<script src="js/moon-bubble.js?v=1.87"></script>
+<script src="js/logic-puzzles.js?v=1.87"></script>
+<script src="js/moon-logic.js?v=1.87"></script>
+<script src="js/moon-cards.js?v=1.87"></script>
+<script src="js/hidden-spots.js?v=1.87"></script>
+<script src="js/moon-hidden.js?v=1.87"></script>
+<script src="js/install-popup.js?v=1.87"></script>
 </html>

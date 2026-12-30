@@ -28,6 +28,7 @@ const PICS = [
   {id: 'whale', tier: 'hard', name: '우주 고래 여행', src: "assets/sprites/card-12.jpg"},
   {id: 'market', tier: 'hard', name: '달빛 야시장', src: "assets/sprites/card-15.jpg"}
 ];
+window.moonlightPictures = PICS; // 숨은그림찾기도 같은 그림을 쓴다
 // 카드 그림: assets/sprites/card-faces.webp 안의 순서(가로 8칸). 앞 6개가 우주선 토끼
 const FACES = ['달토끼 우주선', '초록 우주선', '파란 우주선', '노란 로켓', '초승달 우주선', '분홍 우주선', '버블건 토끼', '화가 토끼',
   '번개 박쥐', '번개 구름', '불꽃 고슴도치', '초록 젤리', '분홍 해파리', '달팽이', '심술 초승달',
@@ -595,7 +596,7 @@ shell.onkeydown = e => {
   else if (key === ' ' || key === 'enter') { e.preventDefault(); if (e.repeat) return; if (!state.cursor || state.cursor.gone) move(0, 1); else flip(state.cursor); }
   else if (key === 'h') { e.preventDefault(); if (!e.repeat) peek(); }
 };
-el('back').onclick = () => { if (playable() && state.cards.some(c => c.gone)) pause(); else leave(); }; // 하던 판이 있으면 먼저 묻는다
+el('back').onclick = () => { if (state?.phase === 'clearing') return; if (playable() && state.cards.some(c => c.gone)) pause(); else leave(); }; // 하던 판이 있으면 먼저 묻는다
 el('pause').onclick = pause; el('peek').onclick = peek;
 el('bookopen').onclick = () => openBook(state.phase === 'playing' ? 'play' : 'result');
 el('bookback').onclick = closeBook;
