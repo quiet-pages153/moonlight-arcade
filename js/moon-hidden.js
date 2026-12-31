@@ -10,11 +10,13 @@ const TIERS = {
   normal: {name: '보통', info: '물건 8개', n: 8, mix: [2, 4, 2], veil: 0, hints: 3, slip: [3, 8]},
   hard: {name: '어려움', info: '꼭꼭 숨은 10개', n: 10, mix: [1, 5, 4], veil: .22, hints: 3, slip: [4, 10]}
 };
-const PICS = window.moonlightPictures, SPOTS = window.moonlightHiddenSpots, THINGS = window.moonlightThings, PLACES = window.moonlightThingSpots;
+const SPOTS = window.moonlightHiddenSpots, THINGS = window.moonlightThings, PLACES = window.moonlightThingSpots, PICS = window.moonlightPictures.filter(p => PLACES[p.id]);
 // assets/sprites/hidden-items.webp 안의 순서(가로 6칸)
 const ITEMS = ['열쇠', '숟가락', '연필', '단추', '장갑', '양말', '찻주전자', '빗', '깃털', '고깔모자', '가위', '반지',
   '칫솔', '안경', '전구', '자석', '나비넥타이', '주사위', '슬리퍼', '바나나', '지팡이 사탕', '실타래', '나팔', '자물쇠'];
 const BAN = {library: [6, 9], camp: [9], sea: [13], picnic: [1, 16], candy: [16], park: [9, 16], umbrella: [20], market: [14, 16]}; // 그림에 이미 비슷한 물건이 있어 헷갈리는 것
+// 형체를 알아보기 힘들던 자리(PLACES의 순서). 흐린 색과 또렷한 색의 중간으로 그린다
+const CLEAR = {mochi: [6], candy: [1, 2, 8, 10], carrot: [0, 5], picnic: [8], umbrella: [1, 7, 9], spa: [3, 5, 7], arcade: [8, 10], camp: [2, 8, 9, 10], fishing: [5, 9], sea: [4, 7, 8, 11], library: [4, 6, 8, 10, 11], snow: [1, 5], park: [0, 4, 5, 8, 11], whale: [3, 8, 10], market: [5, 9, 11]};
 const W = 800, H = 1200, CELL = 128, COLS = 6, REST_EVERY = 3;
 const KEY = 'moonlight-hidden-v1';
 const count = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
@@ -30,6 +32,7 @@ for (const t of Object.keys(TIERS)) for (const p of PICS) {
   const d = saved?.done?.[t]?.[p.id];
   if (d && d.stars >= 1 && d.stars <= 3 && Number.isFinite(d.time) && d.time >= 0) records.done[t][p.id] = {stars: Math.floor(d.stars), time: d.time};
 }
+const laps = window.moonlightLaps(saved?.laps, Object.keys(TIERS), () => PICS, (t, p) => !!records.done[t][p.id]); records.laps = laps.laps;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(records)); } catch {} }
 const totalDone = () => Object.values(records.done).reduce((s, d) => s + Object.keys(d).length, 0);
 
@@ -115,6 +118,15 @@ main:has(#mh-game:not([hidden])){width:100%;border-inline:0}
 #mh-result p{margin:4px 0 12px;min-height:0;font-size:16px;font-weight:800;color:#3a1a08}
 .mh-row{display:flex;gap:6px}
 .mh-row button{flex:1;min-height:38px;padding:0 4px;font-weight:800}
+#mh-ractions{gap:8px} /* 늘 [다음][다시 하기] 두 개, 같은 자리. 그림책과 나가기는 위쪽 단추 */
+#mh-ractions button{flex:1 1 0}
+.mh-pick{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:6px}
+.mh-pick.solo{grid-template-columns:1fr} /* 아직 한 판도 안 했으면 ↻ 없이 */
+#mh-game .mh-first{min-height:0;width:48px;height:48px;padding:0;border:2px solid #a687ca;border-radius:7px;display:grid;place-items:center;background:#4a2d78}
+.mh-first svg{width:26px;height:26px;fill:#ffdc74}
+#mh-tip{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px 0 0;font-size:16px;font-weight:800;color:#fff}
+#mh-tip svg{width:26px;height:26px;fill:#ffdc74}
+@media(max-height:430px){#mh-diff .difficultyPanel{padding-top:8px;padding-bottom:8px}#mh-diff h2{margin:0 0 6px}#mh-diff .difficultyOptions{gap:5px}#mh-tip{margin-top:6px}} /* 가로로 눕힌 폰 */
 #mh-game #mh-result button{border:2px solid #8a4b1c;border-radius:12px;background:#fff8ea;color:#3a1a08}
 #mh-game #mh-result button.primary{background:#5a2d12;border-color:#5a2d12;color:#fff}
 #mh-game .primary{background:#ffe094;color:#241639;border-color:#ffe094}
@@ -146,7 +158,7 @@ main:has(#mh-game:not([hidden])){width:100%;border-inline:0}
 @media(max-width:379px){#mh-row{gap:7px}#mh-stars i{font-size:20px}#mh-left{font-size:16px}}
 @media(max-width:350px){#mh-row{gap:5px}#mh-stars{gap:0}#mh-stars i{font-size:18px}#mh-time{font-size:14px}#mh-game #mh-hint{padding-right:11px;font-size:14px}}
 @media(max-height:700px){#mh-tray{--cell:46px}#mh-row{margin-top:4px}}
-@media(min-aspect-ratio:1/1){#mh-stage{flex-direction:row;max-width:1100px}#mh-paper{width:350px;flex:none;display:flex;flex-direction:column;justify-content:center;box-shadow:-5px 0 14px #0008}#mh-game #mh-fold{display:none}#mh-tray{--cell:72px;--cols:3!important}#mh-row{margin-top:14px;gap:7px}#mh-stars i{font-size:20px}#mh-left{font-size:16px}#mh-msg{bottom:auto;top:14px;max-width:100%}#mh-rabbit{left:auto;right:16px;bottom:16px}}
+@media(min-aspect-ratio:1/1){#mh-stage{flex-direction:row;max-width:1100px}#mh-paper{width:350px;flex:none;display:flex;flex-direction:column;justify-content:center;box-shadow:-5px 0 14px #0008}#mh-game #mh-fold{display:none}#mh-tray{--cell:72px;--cols:3!important}#mh-row{margin-top:14px;gap:7px}#mh-stars i{font-size:20px}#mh-left{font-size:16px}#mh-msg{bottom:auto;top:14px;max-width:calc(100% - 124px)}#mh-rabbit{left:auto;right:16px;bottom:16px}}
 @media(min-aspect-ratio:1/1) and (max-height:460px){#mh-tray{--cell:44px;--cols:5!important}#mh-row{margin-top:8px}#mh-msg{top:12px}#mh-rabbit{display:none}}
 @media(prefers-reduced-motion:reduce){#mh-rabbit,#mh-face,.mh-item{animation-duration:.01s!important}}
 `;
@@ -155,6 +167,7 @@ document.head.append(style);
 const shell = document.createElement('section');
 shell.id = 'mh-game';
 shell.hidden = true;
+const AGAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.700 5.800l2.400.700A5.500 5.500 0 1 0 12 6.500V10L6.500 5.300 12 .800z"/></svg>';
 shell.innerHTML = `<div id="mh-stage"><div id="mh-board" tabindex="0" role="application" aria-label="그림. 숨은 물건을 눌러요"><div id="mh-view"><canvas id="mh-pic" width="${W}" height="${H}"></canvas><div id="mh-cursor" hidden></div></div>
 <div id="mh-zooms"><button id="mh-zin" aria-label="그림 크게"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.700 3.300a1.300 1.300 0 0 1 2.600 0v5.400h5.400a1.300 1.300 0 0 1 0 2.600h-5.400v5.400a1.300 1.300 0 0 1-2.600 0v-5.400H3.300a1.300 1.300 0 0 1 0-2.600h5.400z"/></svg></button><button id="mh-zout" aria-label="그림 작게"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.300 8.700h13.400a1.300 1.300 0 0 1 0 2.600H3.300a1.300 1.300 0 0 1 0-2.600z"/></svg></button></div></div>
 <div id="mh-top"><button id="mh-back" class="mh-top round" aria-label="오락실로">❮</button><button id="mh-bookopen" class="mh-top">그림첩</button><button id="mh-pause" class="mh-top round" aria-label="일시정지">Ⅱ</button></div>
@@ -163,7 +176,7 @@ shell.innerHTML = `<div id="mh-stage"><div id="mh-board" tabindex="0" role="appl
 <div id="mh-row"><span id="mh-left"></span><span id="mh-time"></span><span id="mh-stars" role="img"></span><button id="mh-hint"><i id="mh-face" aria-hidden="true"></i>힌트<b id="mh-hints"></b></button></div></div>
 <div id="mh-result" hidden><h2 id="mh-rtitle"></h2><p id="mh-rmsg"></p><div id="mh-ractions" class="mh-row"></div></div></div></div>
 <div id="mh-book" hidden role="dialog" aria-modal="true" aria-labelledby="mh-booktitle"><div id="mh-bookin"><div id="mh-booktop"><button id="mh-bookback" class="mh-top round" aria-label="뒤로">❮</button><strong id="mh-booktitle"></strong></div><div id="mh-tabs" role="tablist" aria-label="난이도">${Object.keys(TIERS).map(t => `<button role="tab" data-tab="${t}">${TIERS[t].name}</button>`).join('')}</div><div id="mh-list"></div></div></div>
-<div id="mh-diff" hidden role="dialog" aria-modal="true" aria-labelledby="mh-diff-title"><div class="difficultyPanel"><h2 id="mh-diff-title">난이도 선택</h2><div class="difficultyOptions">${Object.keys(TIERS).map(t => `<button class="tile" data-tier="${t}"></button>`).join('')}</div><div class="mh-row"><button data-go="book">그림첩</button><button data-go="home">돌아가기</button></div></div></div>
+<div id="mh-diff" hidden role="dialog" aria-modal="true" aria-labelledby="mh-diff-title"><div class="difficultyPanel"><h2 id="mh-diff-title">난이도 선택</h2><div class="difficultyOptions">${Object.keys(TIERS).map(t => `<div class="mh-pick"><button class="tile" data-tier="${t}"></button><button class="mh-first" data-first="${t}" aria-label="${TIERS[t].name} 1번 그림부터 다시">${AGAIN}</button></div>`).join('')}</div><p id="mh-tip">${AGAIN}1번 그림부터 다시</p><div class="mh-row"><button data-go="book">그림첩</button><button data-go="home">돌아가기</button></div></div></div>
 <div id="mh-overlay" hidden><div id="mh-card" class="panel" role="dialog" aria-modal="true" aria-labelledby="mh-heading"><h2 id="mh-heading">일시정지</h2><p id="mh-message"></p><div id="mh-actions"></div></div></div>
 <canvas id="mh-fx" aria-hidden="true"></canvas>`;
 document.querySelector('main').append(shell);
@@ -305,9 +318,9 @@ function under(x, y, r) { // 그림 위에 놓인 단추(px)를 그림 좌표로
   return (y < 52*q + r && (x < 140*q + r || x > W - 54*q - r)) || (x > W - 56*q - r && y > H - 108*q - r) || (x < 82*q + r && y > H - 38*q - r);
 }
 function tuck(pic, tier) { // 정해 둔 12자리에서 단계별로 섞어 고른다. 모자란 단계는 가까운 단계로 채운다
-  const all = shuffle(PLACES[pic.id].map(([name, x, y, big, level, pal, back]) => {
+  const all = shuffle(PLACES[pic.id].map(([name, x, y, big, level, pal, back], n) => {
     const rows = big === 1 ? THINGS[name][0].split('/') : grow(THINGS[name][0].split('/')), cell = big === 1.5 ? 3.75 : 5, size = Math.max(rows.length, rows[0].length)*cell;
-    return {kind: name, name, x, y, level, pal: pal.split(' '), back, rows, cell, size, turn: 0, found: false, dot: true};
+    return {kind: name, name, x, y, level, pal: pal.split(' '), back, rows, cell, size, turn: 0, found: false, dot: true, clear: !!CLEAR[pic.id]?.includes(n)};
   })).sort((a, b) => under(a.x, a.y, a.size*.5) - under(b.x, b.y, b.size*.5)), out = [];
   tier.mix.forEach((n, k) => out.push(...all.filter(i => i.level === k + 1).slice(0, n)));
   const hard = tier.mix[2] > tier.mix[0], hidden = i => under(i.x, i.y, i.size*.5);
@@ -335,9 +348,15 @@ function dots(rows, colors, edge, thick = 1) { // 한 칸을 한 점으로 그�
   }
   return c;
 }
+function lift(i) { // 바탕이 밝으면 어둡게, 어두우면 밝게 벌린 색. 셋째 칸은 테두리로도 쓴다
+  const [r, g, b] = [0, 2, 4].map(k => parseInt(i.back.substr(k, 2), 16)), light = r*.3 + g*.59 + b*.11 > 120, far = light ? [.1, .3, .45, .6, .5] : [.42, .24, .1, 0, 0];
+  const out = i.pal.map((c, n) => mixed(c, light ? '2a1030' : 'ffffff', far[n])); out[2] = mixed(out[2].slice(1), '1c0a28', light ? .25 : .45); return out;
+}
 function dress(i, veil) { // 숨은 모습(그 자리 색)과 제 색 모습
-  const v = i.level < 3 ? veil : veil*.5, tone = i.pal.map(c => mixed(c, i.back, v)), thick = i.level === 1 && i.cell !== 5 || i.rows.length > 16 && i.level === 1 ? 2 : 1, own = THINGS[i.name][1].split(' ').map(c => '#' + c);
-  i.dim = dots(i.rows, tone, i.level === 1 ? tone[4] : i.level === 2 ? tone[2] : '', thick); i.bright = dots(i.rows, [...own, '#2a1240'], '#2a1240', thick);
+  const v = i.level < 3 ? veil : veil*.5, tone = i.pal.map(c => mixed(c, i.back, v)), sharp = i.clear && lift(i), thick = i.level === 1 && i.cell !== 5 || i.rows.length > 16 && i.level === 1 ? 2 : 1, own = THINGS[i.name][1].split(' ').map(c => '#' + c);
+  const edge = i.level === 1 ? tone[4] : i.level === 2 ? tone[2] : '';
+  if (sharp) i.dim = dots(i.rows, tone.map((c, n) => mixed(c.slice(1), sharp[n].slice(1), .5)), edge ? mixed(edge.slice(1), sharp[2].slice(1), .5) : sharp[2] + '80', thick);
+  else i.dim = dots(i.rows, tone, edge, thick); i.bright = dots(i.rows, [...own, '#2a1240'], '#2a1240', thick);
   i.icon = dots(THINGS[i.name][0].split('/'), [...own, '#2a1240'], '#4a2412');
 }
 function paint(sheet, item, tint) { // 물건을 그 자리의 어두운·중간·밝은 색으로 물들인다
@@ -391,7 +410,7 @@ async function play(pic, tierName) {
   game.phase = 'playing'; draw(); layout(); showLeft(); showHints();
   if (closed()) { runClock(); board.focus({preventScroll: true}); } // 여는 동안 창을 띄웠으면 시계는 닫을 때 간다
   if (document.hidden) { pause(); return; }
-  sound.start(); say(tierName === 'hard' ? '꼭꼭 숨었어요. 크게 보면 잘 보여요!' : '수첩 속 물건을 찾아요!', true, 4500); syncMusic();
+  sound.start(); say(laps.open(tierName) ? `${TIERS[tierName].name} ${PICS.indexOf(pic) + 1}번째 그림이에요!` : tierName === 'hard' ? '꼭꼭 숨었어요. 크게 보면 잘 보여요!' : '수첩 속 물건을 찾아요!', true, 4500); syncMusic();
 }
 const base = () => Math.max(80, Math.min(board.clientWidth, board.clientHeight*W/H)); // 그림이 다 보이는 폭
 const cover = () => { const w = base(); return Math.min(1.5, Math.max(board.clientWidth/w, board.clientHeight/(w*H/W))); }; // 빈틈없이 채우는 배율(너무 커지지 않게 1.5배까지)
@@ -503,6 +522,7 @@ function win() {
   const {pic, tier} = state, own = records.done[tier], time = Math.round(state.time), stars = starsFor(tier, state.slips), old = own[pic.id], bestTime = !!old && time < old.time;
   state.phase = 'won'; showTime(); syncMusic(); say('');
   own[pic.id] = {stars: Math.max(stars, old?.stars || 0), time: Math.min(time, old?.time ?? Infinity)};
+  const lap = laps.mark(tier, pic);
   const today = new Date().toDateString();
   if (records.day.date !== today) records.day = {date: today, n: 0};
   const rest = ++records.day.n % REST_EVERY === 0 ? `오늘 ${records.day.n}판 했어요! 쉬었다 할까요?` : '';
@@ -511,18 +531,17 @@ function win() {
   if (!calm.matches) { const flash = document.createElement('div'); flash.id = 'mh-flash'; shell.append(flash); later(() => flash.remove(), 700); }
   state.items.forEach((i, k) => later(() => { const [x, y] = onScreen(i.x, i.y); burst(x, y, 22, 8, 24); }, 150 + k*90));
   later(() => {
-    const total = totalDone(), all = PICS.length*Object.keys(TIERS).length, next = nextPic(tier), tierDone = !old && PICS.every(p => own[p.id]), allDone = !old && total === all;
-    if (tierDone) { const w = shell.clientWidth, h = shell.clientHeight; for (let k = 0; k < 6; k++) later(() => { burst(w*(.15 + Math.random()*.7), h*(.15 + Math.random()*.4), 40, 9, 26); sound.found(k + 1); }, k*380); }
+    const total = totalDone(), all = PICS.length*Object.keys(TIERS).length, next = nextPic(tier), tierDone = !old && PICS.every(p => own[p.id]), allDone = !old && total === all, lapDone = lap && !laps.open(tier);
+    if (tierDone || lapDone) { const w = shell.clientWidth, h = shell.clientHeight; for (let k = 0; k < 6; k++) later(() => { burst(w*(.15 + Math.random()*.7), h*(.15 + Math.random()*.4), 40, 9, 26); sound.found(k + 1); }, k*380); }
     el('play').hidden = true; el('result').hidden = el('rabbit').hidden = false;
     el('rtitle').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars) + ' ' + pic.name;
-    el('rmsg').textContent = allDone ? '네 난이도를 모두 끝냈어요! 정말 대단해요' : tierDone ? `${TIERS[tier].name} 그림을 모두 끝냈어요!` : `걸린 시간 ${format(time)}${bestTime ? ' 최단 기록!' : ''} · 그림첩 ${total}/${all}` + (rest ? ' · ' + rest : '');
-    buttons(el('ractions'), [[next.tier !== tier ? TIERS[next.tier].name + ' 시작' : own[next.pic.id] ? '한 판 더' : '다음 그림', () => play(next.pic, next.tier), true], ['그림첩', () => openBook('result')], ['오락실로', leave]]);
+    el('rmsg').textContent = allDone ? '네 난이도를 모두 끝냈어요! 정말 대단해요' : tierDone ? `${TIERS[tier].name} 그림을 모두 끝냈어요!` : lapDone ? `${TIERS[tier].name} 그림을 처음부터 끝까지 다 했어요!` : `걸린 시간 ${format(time)}${bestTime ? ' 최단 기록!' : ''} · ${lap ? TIERS[tier].name + ' ' + laps.count(tier) : `그림첩\u00a0${total}/${all}`}` + (rest ? ' · ' + rest : '');
+    buttons(el('ractions'), [next ? [next.tier !== tier ? TIERS[next.tier].name + ' 시작' : '다음 그림', () => play(next.pic, next.tier), true] : [TIERS[tier].name + ' 처음부터', () => play(laps.begin(tier), tier), true], ['다시 하기', () => play(pic, tier)]]);
   }, 2100);
 }
-function nextOwn(tier) { return PICS.find(p => !records.done[tier][p.id]) || PICS[(PICS.findIndex(p => p.id === records.last) + 1) % PICS.length]; }
-function nextPic(tier) { // 이 난이도의 남은 그림 → 다음 난이도의 남은 그림 → 이 난이도에서 돌아가며
-  const tiers = Object.keys(TIERS), t = [tier, ...tiers.slice(tiers.indexOf(tier) + 1)].find(t => PICS.some(p => !records.done[t][p.id])) || tier;
-  return {tier: t, pic: nextOwn(t)};
+function nextPic(tier) { // 처음부터 도는 중이면 그 다음 그림 → 이 난이도의 남은 그림 → 다음 난이도의 남은 그림. 없으면 undefined
+  const tiers = Object.keys(TIERS), t = laps.open(tier) ? tier : tiers.slice(tiers.indexOf(tier)).find(t => !laps.full(t));
+  return t && {tier: t, pic: laps.next(t)};
 }
 function buttons(box, list) {
   box.replaceChildren(...list.map(([text, fn, primary]) => {
@@ -542,18 +561,23 @@ function pause() {
   syncMusic();
 }
 function resume() { el('overlay').hidden = true; el('stage').inert = false; if (state.phase === 'playing') runClock(); board.focus({preventScroll: true}); syncMusic(); }
-function picker() {
-  freeze(); el('overlay').hidden = el('book').hidden = true; el('stage').inert = true; el('diff').hidden = false;
+function showTiers() { // 한 판이라도 했으면 몇 장째인지와 ↻(1번부터 다시)를 보여 준다
+  const any = laps.any(); el('tip').hidden = !any;
   for (const b of shell.querySelectorAll('[data-tier]')) {
-    const t = b.dataset.tier; b.innerHTML = `${TIERS[t].name}<small>${TIERS[t].info}</small>`;
-    b.classList.toggle('sel', t === records.tier);
-    if (t === records.tier) b.focus({preventScroll: true});
+    const t = b.dataset.tier; b.innerHTML = `${TIERS[t].name}<small>${any ? laps.count(t) : TIERS[t].info}</small>`;
+    b.classList.toggle('sel', t === records.tier); b.parentNode.classList.toggle('solo', !any); b.nextSibling.hidden = !any;
   }
+}
+function picker() {
+  showTiers();
+  freeze(); el('overlay').hidden = el('book').hidden = true; el('stage').inert = true; el('diff').hidden = false;
+  shell.querySelector(`[data-tier="${records.tier}"]`).focus({preventScroll: true});
   syncMusic();
 }
 el('diff').onclick = e => {
   const b = e.target.closest('button');
-  if (b?.dataset.tier) play(nextOwn(b.dataset.tier), b.dataset.tier);
+  if (b?.dataset.first) { const t = b.dataset.first; play(laps.begin(t), t); return; }
+  if (b?.dataset.tier) play(laps.next(b.dataset.tier) || laps.begin(b.dataset.tier), b.dataset.tier);
   else if (b?.dataset.go === 'book') openBook('diff'); else if (b?.dataset.go === 'home') leave();
 };
 function openBook(from) {

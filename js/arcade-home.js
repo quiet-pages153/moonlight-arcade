@@ -158,7 +158,7 @@ function refreshHomeRecords(){
   if(cards){
     let done=[];
     try { done=Object.values(JSON.parse(localStorage.getItem(cardsRecordKey))?.done||{}).filter(d=>d&&d.stars>=1&&d.stars<=3&&Number.isFinite(d.time)); } catch {}
-    get('home-cards-count').textContent=done.length+'/15';
+    get('home-cards-count').textContent=done.length+'/27';
     get('home-cards-stars').textContent='★ '+done.reduce((sum,d)=>sum+Math.floor(Number(d.stars)),0);
   }
   if(hidden){
