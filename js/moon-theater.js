@@ -10,7 +10,7 @@ let show = SHOWS[0];
 const style = document.createElement('style');
 style.textContent = `
 main:has(>#mt-theater:not([hidden])){width:100vw;border-inline:0}
-#mt-theater{height:100%;display:flex;flex-direction:column;background:#1a0830;color:#fff;font:750 16px/1.3 system-ui,sans-serif;word-break:keep-all;user-select:none;-webkit-user-select:none}
+#mt-theater{height:100%;display:flex;flex-direction:column;background:#1a0830;color:#fff;font:750 16px/1.3 MoonJua,system-ui,sans-serif;word-break:keep-all;user-select:none;-webkit-user-select:none}
 #mt-theater button{border:0;font:inherit;color:#fff;cursor:pointer;touch-action:manipulation}
 #mt-theater button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #mt-player{display:contents}

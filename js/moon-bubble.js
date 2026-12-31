@@ -115,7 +115,7 @@ style.textContent = `
 #bub-game[hidden],#bub-game [hidden]{display:none!important}
 main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
 #bub-game,#bub-game *{-webkit-tap-highlight-color:transparent}#bub-pad button:focus,#bub-pad button:focus-visible,#bub-move:focus{outline:none}
-#bub-game{position:relative;height:100%;overflow:hidden;background:#140a2a;color:#fff;font:750 16px/1.3 system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#bub-game{position:relative;height:100%;overflow:hidden;background:#140a2a;color:#fff;font:750 16px/1.3 MoonJua,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #bub-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #bub-hud{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));display:flex;gap:5px;align-items:center;z-index:3}
 #bub-game button{font:inherit;color:#fff;cursor:pointer}
@@ -127,7 +127,7 @@ main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
 #bub-rec{pointer-events:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(4px,env(safe-area-inset-bottom)) + 26px);z-index:3;height:26px;padding:0 12px;border-radius:13px;background:#1d0e3ad9;border:2px solid #6b4aa3;font-size:14px;display:flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
 #bub-rec b{color:#ffdc74}
 #bub-word{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 42px);z-index:3;display:flex;gap:4px;pointer-events:none}
-#bub-word span{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;font:900 15px/1 system-ui,sans-serif;background:#1d0e3ad9;border:2px solid #6b4aa3;color:#b79ae8}
+#bub-word span{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;font:900 15px/1 MoonJua,system-ui,sans-serif;background:#1d0e3ad9;border:2px solid #6b4aa3;color:#b79ae8}
 #bub-word span.got{background:linear-gradient(135deg,#ff9fd6,#ffe094 50%,#7fd7ff);color:#2a1240;border-color:#fff6cf}
 #bub-rec.new{border-color:#ffdc74;box-shadow:0 0 10px #ffd36b80}
 #bub-pad #bub-fire svg{display:block;margin:auto;width:calc(56px*var(--k,1));height:calc(44px*var(--k,1));pointer-events:none}
@@ -145,7 +145,7 @@ main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
 #bub-keys{position:absolute;left:0;right:0;bottom:max(4px,env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#e9dcff;pointer-events:none}
 @media (pointer:coarse){#bub-keys{display:none}}
 @media (max-height:700px){#bub-game{--ctrl:140px;--sy:52px}#bub-pad #bub-jump,#bub-pad #bub-fire{top:14px}}
-#bub-guide{position:absolute;left:10px;right:10px;top:84px;z-index:4;width:auto;box-sizing:border-box;max-width:none;padding:8px 10px;text-align:left;font:800 16px/1.4 system-ui,sans-serif;display:flow-root}
+#bub-guide{position:absolute;left:10px;right:10px;top:84px;z-index:4;width:auto;box-sizing:border-box;max-width:none;padding:8px 10px;text-align:left;font:800 16px/1.4 MoonJua,system-ui,sans-serif;display:flow-root}
 #bub-game #bub-skip{float:right;margin:0 0 3px 6px;font-size:14px;padding:0 10px;height:32px;border-radius:16px;border:2px solid #b994f0;background:#3c2560}
 #bub-game #bub-pad button.bub-target{animation:bub-pulse .8s ease-in-out infinite alternate}
 @keyframes bub-pulse{from{box-shadow:0 0 0 3px #ffdc74}to{box-shadow:0 0 0 6px #ffdc74,0 0 22px 6px #ffd36b}}
@@ -164,7 +164,7 @@ main:has(>#bub-game:not([hidden])){width:100vw;border-inline:0}
 @keyframes bub-toast{0%{opacity:0;transform:translate(-50%,-8px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 #bub-flash{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff6cf 0,#ffd36bcc 30%,#ffd36b00 70%);animation:bub-flash .6s ease-out both}
 @keyframes bub-flash{0%{opacity:0}15%{opacity:.9}100%{opacity:0}}
-#bub-big{position:absolute;left:50%;top:42%;z-index:4;pointer-events:none;white-space:nowrap;font:900 44px/1 'Arial Black','Malgun Gothic',system-ui,sans-serif;letter-spacing:-.07em;color:#ffe9a0;-webkit-text-stroke:5px #5a1f7a;paint-order:stroke fill;text-shadow:0 5px 0 #5a1f7a,0 0 26px #ffd36b;animation:bub-big 2s both}
+#bub-big{position:absolute;left:50%;top:42%;z-index:4;pointer-events:none;white-space:nowrap;font:900 44px/1 MoonJua,'Malgun Gothic',system-ui,sans-serif;letter-spacing:-.07em;color:#ffe9a0;-webkit-text-stroke:5px #5a1f7a;paint-order:stroke fill;text-shadow:0 5px 0 #5a1f7a,0 0 26px #ffd36b;animation:bub-big 2s both}
 #bub-big.finale{top:36%;font-size:54px !important;animation:bub-big-finale 6s both}
 @keyframes bub-big-finale{0%{transform:translate(-50%,-50%) scale(.2) rotate(-8deg);opacity:0}8%{transform:translate(-50%,-50%) scale(1.3) rotate(3deg);opacity:1}14%{transform:translate(-50%,-50%) scale(1) rotate(0)}50%{transform:translate(-50%,-50%) scale(1.08)}90%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-80%) scale(.85);opacity:0}}
 #bub-sub{position:absolute;left:50%;top:47%;z-index:4;pointer-events:none;transform:translateX(-50%);width:max-content;max-width:92%;padding:8px 16px;border-radius:18px;background:#2a1240;border:3px solid #ffdc74;box-shadow:0 0 22px #ffd36b88,0 6px 18px #000a;color:#fff;font-size:17px;font-weight:900;text-align:center;animation:bub-sub 6s both}
@@ -1072,7 +1072,7 @@ function draw() {
       if (e.warn) { // 내려오기 예고: 큰 노란 ! 와 아래 화살표
         const cx = X(e.x), bx = cx + (e.x < COLS/2 ? 1 : -1)*1.9*t, by = Y(e.y - e.h*.6) - Math.abs(Math.sin(state.t*9))*6, r = 17*t/40;
         ctx.fillStyle = '#ffe14d'; ctx.strokeStyle = '#2a1240'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(bx, by, Math.max(16, r), 0, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#2a1240'; ctx.font = '900 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', bx, by + 1);
+        ctx.fillStyle = '#2a1240'; ctx.font = '900 26px MoonJua,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', bx, by + 1);
         ctx.fillStyle = '#ffe14d'; const ay = Y(e.y) + 10 + Math.abs(Math.sin(state.t*9))*8; ctx.beginPath(); ctx.moveTo(cx - 16, ay); ctx.lineTo(cx + 16, ay); ctx.lineTo(cx, ay + 16); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
     }
@@ -1184,7 +1184,7 @@ function draw() {
       ['#ff9fd6', '#ffe094', '#9ff0c0', '#7fd7ff', '#c9a3ff'].forEach((c, i) => g2.addColorStop(i/4, c));
       ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, t*.08); ctx.stroke();
-      ctx.font = '900 ' + Math.round(r*1.15) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 ' + Math.round(r*1.15) + 'px MoonJua,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 4; ctx.strokeStyle = '#4a1a6a'; ctx.strokeText(WORD[b.letter], x, y + 1); ctx.fillStyle = '#fff'; ctx.fillText(WORD[b.letter], x, y + 1);
       continue;
     }
@@ -1219,7 +1219,7 @@ function draw() {
   for (const q of s.popups) {
     const size = q.big ? 24 : 16;
     ctx.globalAlpha = Math.min(1, (1.1 - q.t)*3);
-    ctx.font = '900 ' + size + 'px system-ui,sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#4a1a6a';
+    ctx.font = '900 ' + size + 'px MoonJua,system-ui,sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#4a1a6a';
     const x = Math.max(60, Math.min(W - 60, X(q.x)));
     ctx.strokeText(q.text, x, Y(q.y)); ctx.fillStyle = q.gold ? '#ffe9a0' : '#fff'; ctx.fillText(q.text, x, Y(q.y));
   }

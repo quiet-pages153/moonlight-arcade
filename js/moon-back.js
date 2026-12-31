@@ -12,7 +12,7 @@ function arm() { // 손으로 누를 때마다 한 칸
 addEventListener('pointerup', arm, true); addEventListener('keyup', arm, true);
 
 const note = document.createElement('div'); note.id = 'home-exit'; note.hidden = true; note.setAttribute('role', 'status'); note.textContent = '한 번 더 누르면 나가요';
-note.style.cssText = 'position:fixed;z-index:60;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 20px;border-radius:20px;background:#fff8ea;color:#3a1a08;font:800 16px/1.3 system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 14px #000b;pointer-events:none';
+note.style.cssText = 'position:fixed;z-index:60;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 20px;border-radius:20px;background:#fff8ea;color:#3a1a08;font:800 16px/1.3 MoonJua,system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 14px #000b;pointer-events:none';
 document.body.append(note);
 
 const look = () => [...main.querySelectorAll('[id]')].map(n => n.hidden ? 0 : 1).join('') + document.querySelectorAll('dialog[open]').length;

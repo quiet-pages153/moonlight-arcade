@@ -53,7 +53,7 @@ const style = document.createElement('style');
 style.textContent = `
 #mb-box,#mb-box *{box-sizing:border-box}
 #mb-box[hidden],#mb-box [hidden]{display:none!important}
-#mb-box{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:radial-gradient(circle at 6% 9%,#ffe6a7 0 1.5px,#0000 2.5px),radial-gradient(circle at 93% 5%,#e2a8ff 0 1.5px,#0000 2.5px),radial-gradient(circle at 71% 2%,#ffe6a7 0 1px,#0000 2px),radial-gradient(circle at 97% 46%,#ffe6a7 0 1.5px,#0000 2.5px),radial-gradient(circle at 3% 58%,#d690ff 0 1.5px,#0000 2.5px),linear-gradient(#1c0a3a,#11032a);color:#fff;font:750 16px/1.3 system-ui,sans-serif;word-break:keep-all;text-align:left}
+#mb-box{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:radial-gradient(circle at 6% 9%,#ffe6a7 0 1.5px,#0000 2.5px),radial-gradient(circle at 93% 5%,#e2a8ff 0 1.5px,#0000 2.5px),radial-gradient(circle at 71% 2%,#ffe6a7 0 1px,#0000 2px),radial-gradient(circle at 97% 46%,#ffe6a7 0 1.5px,#0000 2.5px),radial-gradient(circle at 3% 58%,#d690ff 0 1.5px,#0000 2.5px),linear-gradient(#1c0a3a,#11032a);color:#fff;font:750 16px/1.3 MoonJua,system-ui,sans-serif;word-break:keep-all;text-align:left}
 #mb-box button{font:inherit;color:inherit;border:0;background:none;padding:0}
 #mb-in{width:100%;max-width:510px;margin:auto;height:100%;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 12px 0}
 #mb-top{display:flex;align-items:center;gap:8px}
@@ -148,7 +148,7 @@ const ICON = {
 const svg = k => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICON[k]}</svg>`;
 const home = document.getElementById('home'), guide = document.getElementById('home-guide-open');
 const opener = document.createElement('button');
-opener.id = 'home-music'; opener.type = 'button'; opener.innerHTML = svg('note') + '음악 상자';
+opener.id = 'home-music'; opener.type = 'button'; opener.innerHTML = svg('note') + '<span>음악 상자</span>';
 guide.before(opener);
 
 const box = document.createElement('section');

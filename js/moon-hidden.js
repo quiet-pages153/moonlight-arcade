@@ -47,7 +47,7 @@ style.textContent = `
 main:has(#mh-game:not([hidden])){width:100%;border-inline:0}
 #mh-game,#mh-game *{box-sizing:border-box}
 #mh-game [hidden],#mh-game[hidden]{display:none!important}
-#mh-game{position:relative;height:100%;overflow:hidden;background:#3b2414 repeating-linear-gradient(90deg,#0000 0 62px,#2c1a0d 62px 64px);color:#fff;font:750 16px/1.3 system-ui,sans-serif;word-break:keep-all;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#mh-game{position:relative;height:100%;overflow:hidden;background:#3b2414 repeating-linear-gradient(90deg,#0000 0 62px,#2c1a0d 62px 64px);color:#fff;font:750 16px/1.3 MoonJua,system-ui,sans-serif;word-break:keep-all;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* 그림은 화면 가득, 아래는 접었다 펴는 탐정 수첩 */
 #mh-stage{position:relative;height:100%;margin:auto;display:flex;flex-direction:column}
 #mh-game .mh-top{height:38px;padding:0 12px;border:0;border-radius:22px;background:#4a2d78;box-shadow:inset 0 -3px #2c1850,inset 0 2px #7d5bb8;color:#fff;font:inherit;white-space:nowrap}
@@ -82,7 +82,7 @@ main:has(#mh-game:not([hidden])){width:100%;border-inline:0}
 #mh-cursor{position:absolute;width:44px;height:44px;translate:-50% -50%;border:4px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #6b2a8a;pointer-events:none}
 #mh-paper{position:relative;z-index:3;flex:none;padding:20px 12px max(8px,env(safe-area-inset-bottom));color:#3a1a08;background:repeating-linear-gradient(#0000 0 31px,#d9b98a66 31px 32px),#fdf1d3;box-shadow:0 -5px 14px #0008}
 #mh-paper::before{content:'';position:absolute;left:0;right:0;top:-9px;height:26px;pointer-events:none;background:radial-gradient(circle at 16px 19px,#3b2414 4.5px,#0000 5px),linear-gradient(90deg,#0000 12px,#8d97a8 12px 14px,#e8edf5 14px 18px,#8d97a8 18px 20px,#0000 20px);background-size:32px 26px}
-#mh-game #mh-fold{position:absolute;left:10px;top:-34px;height:28px;padding:0 10px 0 8px;border:0;border-radius:14px;display:flex;align-items:center;gap:3px;background:#fdf1d3;color:#3a1a08;font:800 14px/1 system-ui,sans-serif;box-shadow:0 2px 8px #0008}
+#mh-game #mh-fold{position:absolute;left:10px;top:-34px;height:28px;padding:0 10px 0 8px;border:0;border-radius:14px;display:flex;align-items:center;gap:3px;background:#fdf1d3;color:#3a1a08;font:800 14px/1 MoonJua,system-ui,sans-serif;box-shadow:0 2px 8px #0008}
 #mh-fold svg{width:16px;height:16px;fill:#8a4b1c;transition:rotate .2s}
 .fold #mh-fold svg{rotate:180deg}
 #mh-tray{--cell:58px;display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:3px 4px}
@@ -99,7 +99,7 @@ main:has(#mh-game:not([hidden])){width:100%;border-inline:0}
 #mh-row{display:flex;align-items:center;gap:10px;margin-top:8px;height:46px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
 #mh-left{font-size:18px}
 #mh-time{font-size:16px;font-weight:800}
-#mh-game #mh-hint{position:relative;height:42px;padding:0 15px 0 52px;border:0;border-radius:21px;background:#5a2d12;box-shadow:inset 0 -3px #391a08;color:#fff;font:800 16px/1 system-ui,sans-serif}
+#mh-game #mh-hint{position:relative;height:42px;padding:0 15px 0 52px;border:0;border-radius:21px;background:#5a2d12;box-shadow:inset 0 -3px #391a08;color:#fff;font:800 16px/1 MoonJua,system-ui,sans-serif}
 #mh-hint:active{transform:translateY(2px)}
 #mh-hint b{color:#ffdc74;margin-left:3px}
 #mh-game #mh-hint:disabled{background:#8b7458;box-shadow:none}
@@ -153,10 +153,10 @@ main:has(#mh-game:not([hidden])){width:100%;border-inline:0}
 #mh-booktop{display:flex;align-items:center;gap:8px}
 #mh-booktop strong{font-size:20px;font-weight:900;color:#ffdc74}
 #mh-tabs{display:flex;gap:6px;margin:10px 0 8px}
-#mh-game #mh-tabs button{height:32px;min-height:0;padding:0 min(13px,3.2vw);white-space:nowrap;border:0;border-radius:16px;background:#4a2d78;color:#fff;font:800 16px/1 system-ui,sans-serif}
+#mh-game #mh-tabs button{height:32px;min-height:0;padding:0 min(13px,3.2vw);white-space:nowrap;border:0;border-radius:16px;background:#4a2d78;color:#fff;font:800 16px/1 MoonJua,system-ui,sans-serif}
 #mh-game #mh-tabs button[aria-selected=true]{background:#ffdc74;color:#2a1240}
 #mh-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-.mh-pic{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:0;background:none;color:#fff;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #170730}
+.mh-pic{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:0;background:none;color:#fff;font:800 14px/1.2 MoonJua,system-ui,sans-serif;text-shadow:0 1px 3px #170730}
 .mh-pic .art{width:100%;aspect-ratio:2/3;margin-bottom:6px;display:grid;place-items:center;border-radius:4px;background:#1b0f36 center/cover no-repeat;box-shadow:0 0 0 3px #ffdc74,0 0 0 5px #6b2a8a;font-size:30px;font-weight:900}
 .mh-pic .art.q{color:#a58fd6;box-shadow:0 0 0 3px #7d6390,0 0 0 5px #3a2356}
 .mh-pic em{font-style:normal;color:#ffdc74}

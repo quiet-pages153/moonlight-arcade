@@ -1005,13 +1005,13 @@ function drawBlock(x,y,type,ghost = false) {
     ctx.shadowBlur = 5+starPulse*3;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold '+(24+starPulse*2)+'px system-ui';
+    ctx.font = 'bold '+(24+starPulse*2)+'px MoonJua,system-ui';
     ctx.fillText('★',px+unit/2,py+unit/2+1);
     ctx.restore();
   }
   if (blockSymbols[type]) {
     ctx.fillStyle = '#2e164e78';
-    ctx.font = 'bold 15px system-ui';
+    ctx.font = 'bold 15px MoonJua,system-ui';
     ctx.textAlign = 'center';
     ctx.fillText(blockSymbols[type],px+16,py+21);
   }
@@ -1263,10 +1263,10 @@ function drawAimGuide(target, cross, line) {
   ctx.strokeStyle = '#211034';
   ctx.fillStyle = '#fff1cc';
   const title = line ? '가로줄이 삭제됩니다.' : cross ? '십자로 삭제됩니다.' : '세로줄이 삭제됩니다.';
-  ctx.font = 'bold 22px system-ui';
+  ctx.font = 'bold 22px MoonJua,system-ui';
   ctx.strokeText(title,x,y-12);
   ctx.fillText(title,x,y-12);
-  ctx.font = '17px system-ui';
+  ctx.font = '17px MoonJua,system-ui';
   const hint = line && target ? '같은 줄을 다시 누르거나 Enter' : '블럭을 선택하세요.';
   ctx.strokeText(hint,x,y+13);
   ctx.fillText(hint,x,y+13);
@@ -1336,7 +1336,7 @@ function drawEffectText(text,x,y,size,color,alpha,scale = 1) {
   ctx.strokeStyle = '#211034';
   ctx.fillStyle = color;
   ctx.lineWidth = size >= 28 ? 7 : 4;
-  ctx.font = '900 '+size+'px system-ui';
+  ctx.font = '900 '+size+'px MoonJua,system-ui';
   ctx.strokeText(text,0,0);
   ctx.fillText(text,0,0);
   ctx.restore();
@@ -1379,7 +1379,7 @@ function drawLevelUp(now) {
   const pop = still ? 1 : 1+.12*Math.sin(Math.PI*Math.min(1,t*3));
   if (!still) {
     ctx.save();
-    ctx.font = '900 '+size+'px system-ui';
+    ctx.font = '900 '+size+'px MoonJua,system-ui';
     const rx = ctx.measureText(effect.label).width*pop/2+10;
     const ry = size*(.60+.12*easeOut(t));
     const thickness = size*pop*.18;

@@ -429,3 +429,10 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 새 그림의 물건 자리는 `review/hidden/blend/spec.py` → `place.py`가 `js/hidden-things.js`를 만든다.
 - 네모로직: 쉬움 판의 칸을 줄이고(384폭에서 5칸 59→36px, 8칸 33→28px), 다 풀면 숫자를 치우고 그림책처럼 작은 액자로 건다(모든 난이도). 까닭: 판이 커서 그림책 속 그림 느낌이 안 난다는 사용자 말. 그림책 크기는 바꾸지 않음.
 - 시험 `review/hidden/under.py`(단추 밑 물건이 밀면 닿는지), `gone.py`, `review/logic/board.py`·`win.py`.
+
+### 1.97 (2027-01-01 올림) 글씨체·단추·창 모양 통일
+- 사용자가 고른 C안: 금색 액자 창, 채운 보라 단추(중요한 것 하나만 금색), 홈의 둥근 금색 단추. 모두 `js/moon-look.js` 한 파일에 있고 게임 파일들 다음에 불러온다. 새 창은 BOX(가운데 창)나 BAR(낮은 판)에 이름만 더한다.
+- 글씨체는 주아체를 손본 `assets/fonts/moon-jua.woff2`(만드는 법 `review/look/font.py`, 한글이 가운데 오게·숫자 폭 같게). OFL이라 게임에 넣어도 됨. **쿠키런 글꼴은 게임에 넣는 것이 금지라 쓰지 말 것.**
+- 게임 설명: 게임 이름을 여러 줄로 놓아 다 보이게(컴퓨터에서 흰 스크롤 막대가 단추를 덮던 것). 눕힌 폰만 한 줄.
+- 가로 화면 홈은 네 칸씩 두 줄(전에는 눕힌 폰에서 맨 아랫줄을 누를 수 없었음).
+- 시험: `review/look/all.py`·`more.py`(모든 창 사진과 넘침), `smoke.py`(슈팅·블록·지뢰·버블 조작).

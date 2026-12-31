@@ -86,7 +86,7 @@ style.textContent = `
 main:has(#mc-game:not([hidden])){width:100%;border-inline:0}
 #mc-game,#mc-game *{box-sizing:border-box}
 #mc-game [hidden],#mc-game[hidden]{display:none!important}
-#mc-game{position:relative;height:100%;overflow:hidden;background:#170730 url("${ART.sky}") center top/cover no-repeat;color:#fff;font:750 16px/1.3 system-ui,sans-serif;word-break:keep-all;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#mc-game{position:relative;height:100%;overflow:hidden;background:#170730 url("${ART.sky}") center top/cover no-repeat;color:#fff;font:750 16px/1.3 MoonJua,system-ui,sans-serif;word-break:keep-all;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #mc-stage{position:relative;max-width:510px;height:100%;margin:auto;display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
 #mc-game .mc-top{height:38px;padding:0 12px;border:0;border-radius:22px;background:#4a2d78;box-shadow:inset 0 -3px #2c1850,inset 0 2px #7d5bb8;color:#fff;font:inherit;white-space:nowrap}
 #mc-game .mc-top.round{width:38px;padding:0}
@@ -140,7 +140,7 @@ main:has(#mc-game:not([hidden])){width:100%;border-inline:0}
 #mc-msg.gold{background:#ffdc74}
 #mc-msg::before{content:'';position:absolute;left:-9px;bottom:13px;border:7px solid transparent;border-right-color:#fff8ea;border-left:0}
 #mc-msg.gold::before{border-right-color:#ffdc74}
-#mc-peek{position:absolute;right:0;bottom:4px;width:128px;height:56px;padding:0 0 4px;border:0;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:7px;color:#fff;font:800 14px/1.25 system-ui,sans-serif;text-align:left;background:linear-gradient(#6b49a8,#4a2f7e);box-shadow:inset 0 -4px #2e1a52,inset 0 3px #9b7bd8,0 4px 10px #0008}
+#mc-peek{position:absolute;right:0;bottom:4px;width:128px;height:56px;padding:0 0 4px;border:0;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:7px;color:#fff;font:800 14px/1.25 MoonJua,system-ui,sans-serif;text-align:left;background:linear-gradient(#6b49a8,#4a2f7e);box-shadow:inset 0 -4px #2e1a52,inset 0 3px #9b7bd8,0 4px 10px #0008}
 #mc-peek:active{transform:translateY(2px)}
 #mc-peek svg{width:28px;height:28px;fill:#ffdc74}
 #mc-peek b{display:block;color:#ffdc74}
@@ -190,7 +190,7 @@ main:has(#mc-game:not([hidden])){width:100%;border-inline:0}
 #mc-booktop strong{font-size:20px;font-weight:900;color:#ffdc74}
 #mc-bookin h3{margin:12px 0 4px;font-size:16px;font-weight:900;color:#fff}
 .mc-shelf{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-.mc-pic{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:0;background:none;color:#fff;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #170730,0 0 6px #170730}
+.mc-pic{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:0;background:none;color:#fff;font:800 14px/1.2 MoonJua,system-ui,sans-serif;text-shadow:0 1px 3px #170730,0 0 6px #170730}
 .mc-pic .art{width:100%;aspect-ratio:2/3;margin-bottom:8px;display:grid;place-items:center;background:#1b0f36 center/cover no-repeat;box-shadow:0 0 0 2px #ffe9a6,0 0 0 5px #e9a93c,0 0 0 6px #5a2d12;font-size:32px;font-weight:900}
 .mc-pic .art.q{color:#a58fd6;box-shadow:0 0 0 2px #7d6390,0 0 0 5px #523c6c,0 0 0 6px #241238}
 .mc-pic em{font-style:normal;color:#ffdc74}

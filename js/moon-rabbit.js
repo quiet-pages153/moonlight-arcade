@@ -3297,7 +3297,7 @@ function paintEscort(e){
   }
   if(run.clock<1.6){
     ctx.fillStyle='#241531';ctx.fillRect(W/2-112,27,224,29);
-    ctx.fillStyle='#ffdc78';ctx.font='bold 16px system-ui';ctx.textAlign='center';
+    ctx.fillStyle='#ffdc78';ctx.font='bold 16px MoonJua,system-ui';ctx.textAlign='center';
     ctx.fillText(rescueInstruction,W/2,47);
   }
 }
@@ -3331,7 +3331,7 @@ function paintItem(d){
     if(shield){ // 1.50: 구슬을 줄여서 방패도 같이 줄임
       ctx.save();ctx.scale(.78,.78);shieldMark(ctx);ctx.restore();
     }else{
-      ctx.font='900 15px system-ui';ctx.fillText('+1',-.3,1);ctx.fillText('+1',.3,1);
+      ctx.font='900 15px MoonJua,system-ui';ctx.fillText('+1',-.3,1);ctx.fillText('+1',.3,1);
     }
     ctx.textBaseline='alphabetic';
   }else if(d.type==='bolt'){
@@ -3344,7 +3344,7 @@ function paintItem(d){
   }else{
     ctx.beginPath();ctx.moveTo(-13,-8);ctx.lineTo(-6,-4);ctx.lineTo(0,-12);
     ctx.lineTo(6,-4);ctx.lineTo(13,-8);ctx.lineTo(10,8);ctx.lineTo(-10,8);ctx.fill();
-    ctx.shadowBlur=0;ctx.fillStyle='#372346';ctx.font='bold 10px system-ui';ctx.textAlign='center';
+    ctx.shadowBlur=0;ctx.fillStyle='#372346';ctx.font='bold 10px MoonJua,system-ui';ctx.textAlign='center';
     ctx.fillText('10',0,6);
   }
   ctx.restore();
@@ -3391,7 +3391,7 @@ function paintIntruderWarning(){
   ctx.fillStyle=rear?'#ffc2dc':'#fff1b8';ctx.beginPath();ctx.ellipse(0,0,17,13,0,0,Math.PI*2);ctx.fill();
   ctx.beginPath();ctx.moveTo(-4,11);ctx.lineTo(0,21);ctx.lineTo(4,11);ctx.fill();
   ctx.rotate(-tailTurn);
-  ctx.fillStyle='#38132e';ctx.font='900 17px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#38132e';ctx.font='900 17px MoonJua,system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText('!',0,1);ctx.textBaseline='alphabetic';
   ctx.restore();
 }
@@ -3401,7 +3401,7 @@ function paintFormationWarnings(){
   if(r.stage===1&&!r.boss&&!r.escort&&!r.extra&&!r.breakthrough&&r.enemies.some(e=>e.guard>0&&(e.phase==='formation'||e.big))){ // 구역 첫 편대만
     const y=r.area===1&&r.clock<combatWarning?112:78;
     ctx.fillStyle='rgba(42,18,64,.88)';ctx.fillRect(86,y,W-172,26);
-    ctx.fillStyle='#fff2c2';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+    ctx.fillStyle='#fff2c2';ctx.font='bold 15px MoonJua,system-ui';ctx.textAlign='center';
     ctx.fillText('적 출현 중 · 잠깐 무적',W/2,y+18);
   }
   const label=side=>side<0?'왼쪽':'오른쪽';
@@ -3413,7 +3413,7 @@ function paintFormationWarnings(){
   };
   const banner=(text,y=78)=>{
     ctx.fillStyle='#452459';ctx.fillRect(42,y,W-84,29);
-    ctx.fillStyle='#ffe5a4';ctx.font='bold 17px system-ui';ctx.textAlign='center';
+    ctx.fillStyle='#ffe5a4';ctx.font='bold 17px MoonJua,system-ui';ctx.textAlign='center';
     ctx.fillText(text,W/2,y+20);
   };
   if(!r.escort&&!r.extra&&r.area===1&&r.enemies.length){
@@ -3502,7 +3502,7 @@ function paintCombatNotices(){
   ctx.textAlign='center';
   if(run.squadNotice>0){
     const notice=run.quickClear?'빠른 격추! · +'+run.entryBonus:'편대 전멸!';
-    ctx.font='bold 28px system-ui';ctx.lineWidth=5;ctx.strokeStyle='#281841';ctx.fillStyle='#ffe7a6';
+    ctx.font='bold 28px MoonJua,system-ui';ctx.lineWidth=5;ctx.strokeStyle='#281841';ctx.fillStyle='#ffe7a6';
     ctx.strokeText(notice,W/2,294);
     ctx.fillText(notice,W/2,294);
   }
@@ -3518,21 +3518,21 @@ function paintCombatNotices(){
     ctx.quadraticCurveTo(38,46,46,39);
     ctx.fill();
     pixelStar(55,41,2);pixelStar(W-44,46,4);pixelStar(W-32,40,2);
-    ctx.font='bold 23px system-ui';
+    ctx.font='bold 23px MoonJua,system-ui';
     ctx.fillText(mid?run.boss.name:run.boss.name+' 출현!',W/2,55);
     ctx.restore();
   }else if(run.breakthrough&&run.clock<1){
     ctx.fillStyle='#402752';ctx.fillRect(8,23,W-16,47);
     ctx.strokeStyle='#e9b5f4';ctx.lineWidth=2;ctx.strokeRect(9,24,W-18,45);
     ctx.fillStyle='#ffe6a6';pixelStar(41,46,6);pixelStar(W-41,46,6);
-    ctx.font='bold 23px system-ui';
+    ctx.font='bold 23px MoonJua,system-ui';
     ctx.fillText(breakthroughLabel(),W/2,55);
   }
   if(run.specialNotice>0){
     const id=run.lastSpecial;
     ctx.fillStyle='#402752';ctx.fillRect(40,83,W-80,32); // 1.43: 띠를 작게
     ctx.fillStyle=companions[id].color;ctx.fillRect(40,83,W-80,3);
-    ctx.font='bold 19px system-ui';
+    ctx.font='bold 19px MoonJua,system-ui';
     ctx.fillText(companions[id].name+'의 '+specialNames[id]+'!',W/2,105);
   }
 }
@@ -3602,7 +3602,7 @@ function paintScorePopups(){
     const progress=1-popup.t/scorePopupDuration;
     const x=clamp(popup.x,24,W-24),y=Math.max(17,popup.y-18-(reducedMotion.matches?0:progress*24));
     ctx.globalAlpha=Math.min(1,popup.t/.30);
-    ctx.font=popup.heavy?'bold 22px system-ui':'bold 18px system-ui';
+    ctx.font=popup.heavy?'bold 22px MoonJua,system-ui':'bold 18px MoonJua,system-ui';
     const text='+'+popup.points;
     ctx.strokeText(text,x,y);ctx.fillText(text,x,y);
   }
@@ -3678,7 +3678,7 @@ function paintBombEnemyBurst(s,elapsed){
   }
   if(s.points){
     ctx.globalAlpha=Math.min(1,s.t*5);
-    ctx.fillStyle='#fff3c5';ctx.font='bold 13px system-ui';ctx.textAlign='center';
+    ctx.fillStyle='#fff3c5';ctx.font='bold 13px MoonJua,system-ui';ctx.textAlign='center';
     ctx.fillText('+'+s.points,s.x,s.y-17-(reduced?0:elapsed*55));
   }
   ctx.restore();
@@ -3803,10 +3803,10 @@ function paint(){
   if(bombActive)paintBombCurtain(bombAge,bombFlash);
   if(run.escort)paintEscort(run.escort);
   if(run.extra&&run.clock<1.25){
-    ctx.fillStyle='#ffe9ab';ctx.font='bold 22px system-ui';ctx.textAlign='center';
+    ctx.fillStyle='#ffe9ab';ctx.font='bold 22px MoonJua,system-ui';ctx.textAlign='center';
     if(run.extra.kind==='shield'){
       ctx.fillText('방패 편대',W/2,330);
-      ctx.font='14px system-ui';ctx.fillStyle='#dbc9f5';
+      ctx.font='14px MoonJua,system-ui';ctx.fillStyle='#dbc9f5';
       ctx.fillText('방패를 깨거나 빛나는 지휘 별을 공격',W/2,354);
     }
   }
@@ -3885,7 +3885,7 @@ function paint(){
     ctx.fillStyle='#51394e';ctx.fillRect(s.x-15,s.y-23,30,3);
     ctx.fillStyle='#ffb6d7';ctx.fillRect(s.x-15,s.y-23,30*s.hp/s.maxHp,3);
     if(s.warning){
-      ctx.fillStyle='#fff2a6';ctx.font='bold 13px system-ui';ctx.textAlign='center';
+      ctx.fillStyle='#fff2a6';ctx.font='bold 13px MoonJua,system-ui';ctx.textAlign='center';
       ctx.fillText('!',s.x,s.y-29);
     }
   }
@@ -3953,7 +3953,7 @@ function paint(){
     }
     if(s.scale)ctx.restore();
     if(s.points){
-      ctx.fillStyle='#fff3c5';ctx.font='bold 13px system-ui';ctx.textAlign='center';
+      ctx.fillStyle='#fff3c5';ctx.font='bold 13px MoonJua,system-ui';ctx.textAlign='center';
       ctx.fillText('+'+s.points,s.x,s.y-17-(reducedMotion.matches?0:elapsed*55));
     }
   }
@@ -4039,7 +4039,7 @@ function paint(){
   }
   if(run.pickup?.time>0){
     const {text,color,time,duration}=run.pickup;
-    ctx.fillStyle=color;ctx.textAlign='center';ctx.font=duration?'bold 21px system-ui':'bold 15px system-ui';
+    ctx.fillStyle=color;ctx.textAlign='center';ctx.font=duration?'bold 21px MoonJua,system-ui':'bold 15px MoonJua,system-ui';
     const lines=text.split('\n');
     const margin=Math.min(W/2,Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width))/2)+8);
     const x=clamp(run.x,margin,W-margin),y=run.y-43-(duration&&!reducedMotion.matches?(duration-time)*21:0);
@@ -4054,11 +4054,11 @@ function paint(){
   paintCombatNotices();
   if(run.escort?.result==='counter'&&run.clock-run.escort.launched<.9){ // 1.43: 가운데 → 위쪽 띠, 작고 짧게
     ctx.fillStyle='#2c153d';ctx.fillRect(W/2-78,84,156,34);
-    ctx.fillStyle='#fff0a1';ctx.font='900 21px system-ui';ctx.textAlign='center';
+    ctx.fillStyle='#fff0a1';ctx.font='900 21px MoonJua,system-ui';ctx.textAlign='center';
     ctx.fillText('합동 반격!',W/2,108);
   }
   if(!run.squadNotice&&!run.escort&&!run.enemies.length&&(run.boss?.hp<=0||run.breakthrough?.group===breakthroughCount)){
-    ctx.fillStyle='#ffe6a6';ctx.font='bold 20px system-ui';ctx.textAlign='center';
+    ctx.fillStyle='#ffe6a6';ctx.font='bold 20px MoonJua,system-ui';ctx.textAlign='center';
     ctx.fillText(run.boss?(run.boss.victoryTime<2.42?'':run.boss.name+' 격파!') : '돌파 성공!',W/2,294);
   }
 }
@@ -4189,9 +4189,9 @@ function paintEnding(){
     drawCompanion(x,y+bounce,companions[id],travel===0);
     if(travel===0){ctx.fillStyle=companions[id].color;ctx.fillRect(x-2,y-39+Math.sin(t*6+i)*8,4,4);}
   }
-  ctx.fillStyle='#fff0c7';ctx.font='bold 25px system-ui';ctx.textAlign='center';
+  ctx.fillStyle='#fff0c7';ctx.font='bold 25px MoonJua,system-ui';ctx.textAlign='center';
   ctx.fillText(t<2.6?'다섯 토끼가 다시 모였어요!':'우리 집으로!',180,100);
-  ctx.font='16px system-ui';ctx.fillText(difficulties[run.mode]+' 완주 · 점수 '+run.score,180,135);
+  ctx.font='16px MoonJua,system-ui';ctx.fillText(difficulties[run.mode]+' 완주 · 점수 '+run.score,180,135);
 }
 let lastAudioState;
 function frame(now){

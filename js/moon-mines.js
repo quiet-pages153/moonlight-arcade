@@ -90,7 +90,7 @@ style.textContent = `
 main:has(#mm-game:not([hidden])){width:100%;border-inline:0}
 #mm-game,#mm-game *{box-sizing:border-box}
 #mm-game [hidden],#mm-game[hidden]{display:none!important}
-#mm-game{position:relative;height:100%;background:radial-gradient(1px 1px at 20% 30%,#fff 50%,transparent),radial-gradient(1px 1px at 70% 60%,#fff 50%,transparent),linear-gradient(#1d0f3a,#140a2a);color:white;font:750 16px/1.3 system-ui,sans-serif}
+#mm-game{position:relative;height:100%;background:radial-gradient(1px 1px at 20% 30%,#fff 50%,transparent),radial-gradient(1px 1px at 70% 60%,#fff 50%,transparent),linear-gradient(#1d0f3a,#140a2a);color:white;font:750 16px/1.3 MoonJua,system-ui,sans-serif}
 #mm-stage{max-width:510px;height:100%;margin:auto;display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) 10px calc(15px + max(8px,env(safe-area-inset-bottom)))}
 #mm-game button:not(.tile):not(.mm-plain),#mm-stats span{font:inherit;color:white;border:2px solid #b994f0;background:#3c2560;border-radius:22px;padding:0 12px;height:34px;cursor:pointer}
 #mm-game b,#mm-title,#mm-hold{color:#ffdc74}
@@ -142,7 +142,7 @@ main:has(#mm-game:not([hidden])){width:100%;border-inline:0}
 @keyframes mm-toast{0%{opacity:0;transform:translate(-50%,8px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 #mm-game #mm-modes button[aria-pressed=true]{background:#ffdc74;color:#2a1240;border-color:#ffdc74}
 #mm-game #mm-hint{display:none}
-#mm-guide{max-width:none;padding:8px 10px;text-align:left;color:white;font:800 16px/1.4 system-ui,sans-serif;display:flow-root}
+#mm-guide{max-width:none;padding:8px 10px;text-align:left;color:white;font:800 16px/1.4 MoonJua,system-ui,sans-serif;display:flow-root}
 #mm-game #mm-skip{float:right;margin:0 0 3px 6px;font-size:14px;padding:0 8px;height:32px}
 #mm-game #mm-next{margin-left:6px;height:32px}
 #mm-game .mm-target{position:relative}

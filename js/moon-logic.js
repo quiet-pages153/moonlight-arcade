@@ -68,7 +68,7 @@ style.textContent = `
 main:has(#lg-game:not([hidden])){width:100%;border-inline:0}
 #lg-game,#lg-game *{box-sizing:border-box}
 #lg-game [hidden],#lg-game[hidden]{display:none!important}
-#lg-game{position:relative;height:100%;overflow:hidden;background:#170730 url("${ART.sky}") center top/cover no-repeat;color:#fff;font:750 16px/1.3 system-ui,sans-serif;word-break:keep-all}
+#lg-game{position:relative;height:100%;overflow:hidden;background:#170730 url("${ART.sky}") center top/cover no-repeat;color:#fff;font:750 16px/1.3 MoonJua,system-ui,sans-serif;word-break:keep-all}
 #lg-stage{position:relative;max-width:510px;height:100%;margin:auto;display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
 #lg-game button:not(.tile):not(.lg-plain):not(.lg-key):not(.lg-pic){font:inherit;color:#fff;border:2px solid #b994f0;background:#3c2560;border-radius:22px;padding:0 12px;height:34px;cursor:pointer;white-space:nowrap}
 #lg-game #lg-top button,#lg-game #lg-bookback{height:38px;border:0;background:#4a2d78;box-shadow:inset 0 -3px #2c1850,inset 0 2px #7d5bb8}
@@ -151,7 +151,7 @@ main:has(#lg-game:not([hidden])){width:100%;border-inline:0}
 #lg-big{position:absolute;left:50%;top:15%;z-index:9;pointer-events:none;white-space:nowrap;font-size:46px;font-weight:900;color:#ffe9a0;text-shadow:2px 0 #6b2a8a,-2px 0 #6b2a8a,0 2px #6b2a8a,0 -2px #6b2a8a,1.5px 1.5px #6b2a8a,-1.5px 1.5px #6b2a8a,1.5px -1.5px #6b2a8a,-1.5px -1.5px #6b2a8a,0 5px 0 #6b2a8a,2px 5px 0 #6b2a8a,-2px 5px 0 #6b2a8a,0 0 24px #ffd36b;animation:lg-big 2.2s both}
 @keyframes lg-big{0%{transform:translate(-50%,-50%) scale(.2) rotate(-8deg);opacity:0}18%{transform:translate(-50%,-50%) scale(1.25) rotate(3deg);opacity:1}30%,84%{transform:translate(-50%,-50%);opacity:1}100%{transform:translate(-50%,-80%) scale(.85);opacity:0}}
 #lg-modes{position:absolute;right:0;bottom:4px;display:flex;gap:10px}
-.lg-key{position:relative;width:92px;height:64px;padding:0 0 3px;border:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#fff;font:800 14px/1 system-ui,sans-serif;white-space:nowrap;background:linear-gradient(#6b49a8,#4a2f7e);box-shadow:inset 0 -4px #2e1a52,inset 0 3px #9b7bd8,0 4px 10px #0008}
+.lg-key{position:relative;width:92px;height:64px;padding:0 0 3px;border:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#fff;font:800 14px/1 MoonJua,system-ui,sans-serif;white-space:nowrap;background:linear-gradient(#6b49a8,#4a2f7e);box-shadow:inset 0 -4px #2e1a52,inset 0 3px #9b7bd8,0 4px 10px #0008}
 .lg-key:active{transform:translateY(2px)}
 .lg-key svg{width:26px;height:26px;fill:#ffdc74}
 #lg-mark::after{width:22px;margin:2px;order:-1;background:#fff}
@@ -190,7 +190,7 @@ main:has(#lg-game:not([hidden])){width:100%;border-inline:0}
 #lg-game #lg-tabs button[aria-pressed=true]{background:#ffdc74;color:#2a1240;border-color:#ffdc74}
 #lg-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:4px 10px;align-content:start;padding-top:6px;padding-bottom:calc(16px + env(safe-area-inset-bottom));scrollbar-color:#ad83cf #25143e}
 /* 밤하늘에 걸린 금색 액자 */
-.lg-pic{display:flex;flex-direction:column;align-items:center;gap:7px;padding:6px 0;border:0;background:none;color:#fff;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #170730,0 0 6px #170730}
+.lg-pic{display:flex;flex-direction:column;align-items:center;gap:7px;padding:6px 0;border:0;background:none;color:#fff;font:800 14px/1.2 MoonJua,system-ui,sans-serif;text-shadow:0 1px 3px #170730,0 0 6px #170730}
 .lg-pic .art{width:92px;height:92px;margin:8px;display:grid;place-items:center;background:#1b0f36;box-shadow:0 0 0 2px #ffe9a6,0 0 0 6px #e9a93c,0 0 0 8px #5a2d12,0 8px 12px 4px #0007}
 .lg-pic .art.q{box-shadow:0 0 0 2px #7d6390,0 0 0 6px #523c6c,0 0 0 8px #241238}
 .lg-pic.next .art{color:#ffdc74;box-shadow:0 0 0 2px #ffe9a6,0 0 0 6px #e9a93c,0 0 0 8px #5a2d12,0 0 24px 10px #ffd36b66}
