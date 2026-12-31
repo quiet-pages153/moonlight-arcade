@@ -183,9 +183,9 @@ function syncMusic() {
     bgmIndex = (bgmIndex + 1) % BGM_LIST.length;
     if (bgms[bgmIndex]?.readyState) bgms[bgmIndex].currentTime = 0;
   }
-  const a = bgms[bgmIndex];
+  const own = bgms[bgmIndex], a = window.moonlightMusic?.track('hidden') || own; // 음악 상자에서 고른 곡이 있으면 그 곡
   if (!a) return;
-  if (!on) a.pause(); else if (!bgmRest && a.paused) a.play().catch(() => {});
+  if (!on) a.pause(); else if ((!bgmRest || a !== own) && a.paused) a.play().catch(() => {});
 }
 function unlock() {
   try {
@@ -286,7 +286,7 @@ function hide(pic, tier) { // 자리와 물건을 고른다. 물건끼리는 멀
   const kinds = shuffle(ITEMS.map((_, k) => k).filter(k => !BAN[pic.id]?.includes(k) && !(tier.shade && NO_SHADE.includes(k)))).slice(0, tier.n);
   const q = W/((board.clientWidth ? base()*cover() : 360)), r = tier.size*.6; // 그림 위에 놓인 단추(px)를 그림 좌표로 바꾼다. 그 밑에는 숨기지 않는다
   const under = (x, y) => (y < 52*q + r && (x < 140*q + r || x > W - 54*q - r)) || (x > W - 56*q - r && y > H - 108*q - r) || (x < 82*q + r && y > H - 38*q - r);
-  for (let gap = 190; ; gap -= 15) {
+  for (let gap = 190; ; gap -= 4) {
     const spots = [], zone = [0, 0, 0], cap = Math.ceil(tier.n/3) + 1;
     for (const [x, y, tones] of shuffle([...SPOTS[pic.id]])) {
       if (gap > 70 && under(x, y)) continue; // 화면이 아주 작아 자리가 모자라면 단추 밑도 쓴다(끝없이 찾지 않게)
@@ -449,7 +449,7 @@ function hint() {
   if (!playable() || !state.hints) return;
   const list = state.items.filter(i => !i.found), i = list[Math.floor(Math.random()*list.length)], size = 270, off = () => (Math.random() - .5)*120;
   state.hints--; showHints(); view.querySelectorAll('.mh-hint').forEach(n => n.remove());
-  const hx = i.x + off(), hy = i.y + off(); state.zoom.s = cover(); centerOn(hx, hy); state.zoom.own = true; mark('mh-hint', hx, hy, size, 3200); // 동그라미가 보이게 그림을 옮긴다 sound.hint(); say(ITEMS[i.kind] + ', 동그라미 안에 있어요!', true, 3200);
+  const hx = i.x + off(), hy = i.y + off(); state.zoom.s = cover(); centerOn(hx, hy); state.zoom.own = true; mark('mh-hint', hx, hy, size, 3200); /* 동그라미가 보이게 그림을 옮긴다 */ sound.hint(); say(ITEMS[i.kind] + ', 동그라미 안에 있어요!', true, 3200);
 }
 
 /* ---------- 완성 ---------- */

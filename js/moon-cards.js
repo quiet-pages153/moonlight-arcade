@@ -202,9 +202,9 @@ function syncMusic() {
     bgmIndex = (bgmIndex + 1) % BGM_LIST.length;
     if (bgms[bgmIndex]?.readyState) bgms[bgmIndex].currentTime = 0;
   }
-  const a = bgms[bgmIndex];
+  const own = bgms[bgmIndex], a = window.moonlightMusic?.track('cards') || own; // 음악 상자에서 고른 곡이 있으면 그 곡
   if (!a) return;
-  if (!on) a.pause(); else if (!bgmRest && a.paused) a.play().catch(() => {});
+  if (!on) a.pause(); else if ((!bgmRest || a !== own) && a.paused) a.play().catch(() => {});
 }
 function unlock() {
   try {

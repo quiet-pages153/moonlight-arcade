@@ -373,3 +373,16 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 가로 화면·컴퓨터는 왼쪽 그림, 오른쪽 수첩.
 - `hide()`는 화면 크기로 단추 밑 자리를 뺀다. 자리가 모자라면 그 조건을 풀어 반드시 끝난다(크기 0일 때 끝없이 돌던 것을 고침).
 - 홈 그림: `review/home/icons2.py`(카드의 끊긴 해파리, 슈팅의 회색 점선, 숨은그림찾기 새 그림). `review/logic/home-icons.py`를 다시 돌리면 카드 그림이 옛것으로 돌아가니 주의.
+
+### 1.89 (2026-12-31 올림) 음악 상자, 달빛 극장
+- 음악 상자 `js/moon-music.js`: 홈 왼쪽 위 단추. 노래 듣기(13곡, 차례로·한 곡만·섞어서)와 게임 음악 고르기. 새 곡은 `SONGS`에 한 줄(`lufs`는 ffmpeg ebur128 값). 저장 키 `moonlight-music-v1`.
+- 게임 쪽은 `window.moonlightMusic.track(게임)`(Audio) 또는 `.song(게임)`({src, volume})을 부르고, 고른 곡이 없으면 null이라 원래 곡을 쓴다. 슈팅의 대장·구출, 버블건 대장 판은 원래 음악.
+- 홈에서는 상자를 닫아도 이어지고, 게임·극장에 들어가면(홈 hidden) 멈춘다. 곡 이름은 화면용으로 새로 붙인 것.
+- 한 파일판은 음악을 `window.moonlightFiles`에 한 번만 담는다(build_offline.js/.py).
+- 시험: `py -3 review/music-box/play.py 사진폴더 [A|B|C] [게임,게임]`.
+- 숨은그림찾기 힌트를 누를 때 소리와 안내가 빠졌던 것을 고침(주석에 가려져 있었음).
+- 홈 8번째 칸 `theater`: `js/moon-theater.js`, 영상 `assets/video/theater-2.mp4`(1화 달토끼 슈팅 '같이 쏘면 세다!'), `theater-1.mp4`(2화 버블건 '내 당근 내놔!'). 새 편은 `SHOWS`에 한 줄. 순서는 사용자가 정함(슈팅이 맨 앞). 원본·만드는 도구는 `review/animation/`.
+- 칸을 두 번 누르면 바로 소리와 함께 재생. 화면을 누르면 멈춤, 화살표로 앞뒤 이야기, 끝나면 [다시 보기]. [게임 하러 가기]는 `moonlightArcade.open(id)`(슈팅은 난이도 창부터).
+- 한 파일판에는 영상도 들어간다(data: → Blob으로 바꿔 재생). 홈 그림 도구 `review/home/theater_icon.py`.
+- 시험: `py -3 review/theater/play.py 사진폴더 [A|B|C]` (영상 때문에 진짜 크롬 필요).
+- 숨은그림찾기를 바꾸는 기준은 `review/hidden/새기준.md`.

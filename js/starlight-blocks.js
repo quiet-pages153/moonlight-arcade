@@ -136,13 +136,18 @@ const musicVolume = .25;
 let musicPlayers = [], musicIndex = -1, musicFade = 0;
 // 1.74 (사용자): 판 중간에 곡이 바뀌면 깜짝 놀람 → 한 판 내내 같은 곡. 어려움 = 원래 곡, 보통 = Amusement park Stage, 쉬움 = Joyfully
 const musicByDifficulty = {hard:3, normal:1, easy:2};
-const musicTrackFor = () => musicByDifficulty[state?.difficulty] ?? 0;
+const musicTrackFor = () => { // 음악 상자에서 고른 곡이 있으면 맨 끝 자리(4)에 넣어 쓴다
+  const pick = window.moonlightMusic?.song('blocks');
+  if (!pick) return musicByDifficulty[state?.difficulty] ?? 0;
+  if (musicTracks[4]?.src !== pick.src) { musicPlayers[4]?.pause(); delete musicPlayers[4]; musicTracks[4] = {from:1, src:pick.src, volume:pick.volume}; if (musicIndex === 4) musicIndex = -1; }
+  return 4;
+};
 function musicPlayer(i) {
   if (!musicPlayers[i]) {
     const player = new Audio(musicTracks[i].src);
     player.loop = true;
     player.preload = 'auto';
-    player.volume = musicVolume;
+    player.volume = musicTracks[i].volume ?? musicVolume;
     musicPlayers[i] = player;
   }
   return musicPlayers[i];
@@ -180,7 +185,7 @@ function syncMusic() {
     const playing = state?.mode === 'play' || (state?.mode === 'power' && state.beforeAim === 'play');
     if (record.musicMuted || shell.hidden || !playing) {
       clearInterval(musicFade);
-      musicPlayers.forEach(player => { player.pause(); player.volume = musicVolume; });
+      musicPlayers.forEach((player,i) => { player.pause(); player.volume = musicTracks[i].volume ?? musicVolume; });
       return;
     }
     const index = musicTrackFor(state.level);

@@ -193,6 +193,7 @@ const canvas = el('canvas'), ctx = canvas.getContext('2d');
 const MUSIC = {normal: "assets/audio/bubble-stage1.mp3", boss1: "assets/audio/boss-loop.mp3", boss2: "assets/blocks/starlight-stage-final.mp3"};
 const tracks = {};
 function track(key) {
+  if (key === 'normal') { const pick = window.moonlightMusic?.track('bubble'); if (pick) return tracks.pick = pick; } // 음악 상자에서 고른 곡
   if (!tracks[key] && typeof Audio === 'function') { const a = new Audio(MUSIC[key]); a.loop = true; a.preload = 'none'; a.volume = key === 'normal' ? .14 : .2; tracks[key] = a; }
   return tracks[key];
 }
@@ -204,11 +205,12 @@ function wantMusic() {
 function syncMusic() {
   const on = !shell.hidden && !document.hidden && state && el('overlay').hidden && el('result').hidden && state.phase !== 'over';
   const want = on ? wantMusic() : null, fast = !!(on && state.hurried);
-  for (const k in tracks) if (k !== want) tracks[k].pause();
+  const playing = want && want !== 'boss0' ? track(want) : null;
+  for (const k in tracks) if (tracks[k] !== playing) tracks[k].pause();
   if (want !== 'boss0') chipStop();
   if (!want) return;
   if (want === 'boss0') { chipStart(fast); return; }
-  const a = track(want); if (!a) return;
+  const a = playing; if (!a) return;
   a.preservesPitch = false; a.playbackRate = fast ? 1.2 : 1;
   if (a.paused) a.play().catch(()=>{});
 }

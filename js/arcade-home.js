@@ -116,6 +116,7 @@ function refreshHomeRecords(){
   const logic=recordGame==='logic';
   const cards=recordGame==='cards';
   const hidden=recordGame==='hidden';
+  const theater=recordGame==='theater';
   get('home-rabbit-records').hidden=!rabbit;
   get('home-block-records').hidden=!blocks;
   get('home-mines-records').hidden=!mines;
@@ -123,7 +124,8 @@ function refreshHomeRecords(){
   get('home-logic-records').hidden=!logic;
   get('home-cards-records').hidden=!cards;
   get('home-hidden-records').hidden=!hidden;
-  get('home-pending-records').hidden=rabbit||blocks||mines||bubble||logic||cards||hidden;
+  get('home-theater-records').hidden=!theater;
+  get('home-pending-records').hidden=rabbit||blocks||mines||bubble||logic||cards||hidden||theater;
   get('album').hidden=!rabbit;
   if(!rabbit){
     get('collection').hidden=true;
@@ -178,6 +180,7 @@ function refreshHomeRecords(){
 }
 window.moonlightArcade=Object.freeze({
   register(id,game){miniGames[id]=game;},
+  open:launch, // 극장에서 게임으로 바로 가기
   refreshHomeRecords,
   showRabbitRecords(bests,perfectRescues){
     get('difficultyRecords').querySelectorAll('b').forEach((value,i)=>{
@@ -195,6 +198,14 @@ const difficultyButtons=[...get('difficulty').querySelectorAll('[data-mode]')];
 function closeDifficulty(){
   get('difficulty').hidden=true;
   get('home').inert=false;
+}
+function launch(id){
+  const game=miniGames[id];
+  if(id==='rabbit'&&game.unlocked?.()){
+    get('home').inert=true;
+    get('difficulty').hidden=false;
+    difficultyButtons[0]?.focus();
+  }else game.start(0);
 }
 let selectedCard = null;
 for(const card of gameCards){
@@ -215,11 +226,7 @@ for(const card of gameCards){
     selectedCard = null;
     card.setAttribute('aria-pressed','false');
     card.classList.remove('armed');
-    if(id==='rabbit'&&game.unlocked?.()){
-      get('home').inert=true;
-      get('difficulty').hidden=false;
-      difficultyButtons[0]?.focus();
-    }else game.start(0);
+    launch(id);
   };
 }
 for(const button of difficultyButtons){

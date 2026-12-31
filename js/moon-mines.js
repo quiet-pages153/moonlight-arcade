@@ -207,6 +207,8 @@ bgms.forEach(a => a.addEventListener('ended', () => {
 function syncMusic() {
   if (!bgm) return;
   const on = !shell.hidden && !document.hidden && state && el('overlay').hidden && el('diff').hidden && ['ready','playing'].includes(state.phase);
+  const pick = window.moonlightMusic?.track('mines'); // 음악 상자에서 고른 곡이 있으면 그 곡
+  if (pick) { if (!on) pick.pause(); else if (pick.paused) pick.play().catch(()=>{}); return; }
   if (!on) { bgm.pause(); return; }
   if (bgmGame !== state) {
     bgmGame = state;

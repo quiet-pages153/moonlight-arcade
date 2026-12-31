@@ -379,6 +379,14 @@ function release(){
 }
 const battleMusic=new Audio("assets/audio/battle.mp3");
 battleMusic.loop=true;
+const battleSource=battleMusic.src;
+let battleLevel=1;
+function pickBattleMusic(){ // 음악 상자에서 고른 곡이 있으면 평소 음악만 바꾼다(대장·구출 음악은 그대로)
+  const pick=window.moonlightMusic?.song('rabbit');
+  const source=pick?pick.src:battleSource;
+  battleLevel=pick?pick.volume:1;
+  if((battleMusic.picked||battleSource)!==source){battleMusic.picked=source;battleMusic.src=source;}
+}
 const soundKey='moonlight-arcade.sound';
 let hapticsOn=true;
 const shotVariation={pitches:[],lastPitch:0};
@@ -554,7 +562,7 @@ function syncBattleTone(){
   if(bossMusicGain)bossMusicGain.gain.value=bossMusicSession?.sources?volume*bossMusicMix:0;
   syncFriendMusic(now,playing,paused,ready,volume);
   battleMusic.playbackRate=boss?1.06:1;
-  battleMusic.volume=volume*(1-bossMusicMix)*(1-friendMusicMix);
+  battleMusic.volume=volume*battleLevel*(1-bossMusicMix)*(1-friendMusicMix);
 }
 let shotDuckUntil=0;
 function duckShots(now,hold){
@@ -585,6 +593,7 @@ function showSoundButton(){
   button.setAttribute('aria-label',audioRetry&&soundOn?'소리 켜기':'게임 소리 설정');
 }
 function syncSound(onFailure=()=>{}){
+  if(battleMusic.paused)pickBattleMusic();
   showSoundButton();
   syncBattleTone();
   if(effectsBus)effectsBus.gain.value=soundOn?effectsVolume/100:0;

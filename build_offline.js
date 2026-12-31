@@ -15,13 +15,19 @@ source = source.replace(/<script src="(js\/[^"?]+\.js)(?:\?[^"]*)?"><\/script>/g
   scripts++;
   return '<script>\n' + readText(file) + '</script>';
 });
-const mime = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const mime = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 let count = 0;
-const result = source.replace(/"(assets\/(?:home|sprites|audio|blocks)\/[^"]+\.(?:png|jpg|webp|mp3|wav))"/g, (_, file) => {
+const music = {};
+source = source.replace(/"(assets\/(?:audio|blocks)\/[^"]+\.mp3)"/g, (_, file) => {
+  music[file] ||= `data:audio/mpeg;base64,${fs.readFileSync(path.join(root, file)).toString('base64')}`;
+  return `window.moonlightFiles['${file}']`;
+});
+let result = source.replace(/"(assets\/(?:home|sprites|audio|blocks|video)\/[^"]+\.(?:png|jpg|webp|mp3|wav|mp4))"/g, (_, file) => {
   count++;
   const data = fs.readFileSync(path.join(root, file)).toString('base64');
   return `"data:${mime[path.extname(file)] || 'image/png'};base64,${data}"`;
 });
+result = result.replace('<script>', () => '<script>window.moonlightFiles=' + JSON.stringify(music) + ';</script>\n<script>');
 if (scripts < 3 || count < 8) throw new Error(`Missing game scripts or assets (${scripts} scripts, ${count} assets)`);
 
 fs.writeFileSync(path.join(root, 'moonlight-arcade.html'), result, 'utf8');
