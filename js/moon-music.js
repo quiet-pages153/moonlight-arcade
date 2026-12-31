@@ -31,7 +31,7 @@ for (const g of GAMES) g.art = document.querySelector(`[data-game="${g.id}"] .ti
 const KEY = 'moonlight-music-v1', MODES = {all: '차례로', one: '한 곡만', mix: '섞어서'};
 let raw; try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
 const songOf = id => SONGS.find(s => s.id === id);
-const saved = {mode: Object.hasOwn(MODES, raw?.mode) ? raw.mode : 'all', last: songOf(raw?.last) ? raw.last : SONGS[0].id, games: {}};
+const saved = {mode: Object.hasOwn(MODES, raw?.mode) ? raw.mode : 'all', last: songOf(raw?.last) ? raw.last : SONGS[0].id, games: {}, picks: SONGS.filter(s => Array.isArray(raw?.picks) && raw.picks.includes(s.id)).map(s => s.id)}; // picks 골라 듣기: 비어 있으면 모든 곡
 for (const g of GAMES) if (songOf(raw?.games?.[g.id])) saved.games[g.id] = raw.games[g.id];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
 const level = (song, loud) => Math.min(1, 10**((loud - song.lufs)/20));
@@ -79,9 +79,20 @@ style.textContent = `
 #mb-box .mb-pills button{height:32px;padding:0 14px;border-radius:16px;background:#4a2d78;color:#fff;font-weight:800;line-height:1}
 #mb-box .mb-pills button[aria-selected=true],#mb-box .mb-pills button[aria-pressed=true]{background:#ffdc74;color:#2a1240}
 #mb-modes{grid-column:1/-1;justify-content:center;margin:2px 0 0}
+/* 여러 곡 골라 듣기 */
+#mb-pickbar{flex:none;display:flex;align-items:center;gap:6px;min-height:32px;margin:0 0 8px}
+#mb-pickbar span{flex:1;min-width:0;color:#ffe4a2}
+#mb-box #mb-pickbar button{height:32px;padding:0 12px;border-radius:7px;background:#4a2d78;color:#fff;font-weight:800;line-height:1;white-space:nowrap}
+#mb-box #mb-pickbar #mb-picked{background:#ffdc74;color:#2a1240}
+.mb-row{display:flex;gap:4px}
+.mb-row+.mb-row{margin-top:4px}
+#mb-box .mb-check{flex:none;display:grid;place-items:center;width:40px;border-radius:12px;background:#2b1450}
+.mb-check i{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#1a0a30;box-shadow:inset 0 0 0 2px #c7a5f0}
+.mb-check svg{display:none;width:18px;height:18px;fill:#2a1240}
+.mb-check[aria-checked=true] i{background:#ffdc74;box-shadow:none}
+.mb-check[aria-checked=true] svg{display:block}
 #mb-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -12px;padding:2px 12px calc(16px + env(safe-area-inset-bottom));scrollbar-color:#ad83cf #0000}
-#mb-box .mb-song{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 12px 4px 8px;border-radius:12px;background:#2b1450;text-align:left}
-.mb-song+.mb-song{margin-top:4px}
+#mb-box .mb-song{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:44px;padding:4px 12px 4px 8px;border-radius:12px;background:#2b1450;text-align:left}
 .mb-song img{flex:none;width:42px;height:32px;border-radius:7px;object-fit:cover}
 .mb-song span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mb-song em{font-style:normal;font-size:14px;color:#e5d2ff;font-variant-numeric:tabular-nums}
@@ -115,7 +126,7 @@ style.textContent = `
 #home-music.on svg{fill:#2a1240;animation:mb-nod .6s ease-in-out infinite alternate}
 @keyframes mb-nod{to{translate:0 -3px;rotate:10deg}}
 @media(max-height:700px){#mb-disc{width:72px;height:72px;margin:6px}#mb-disc::after{inset:27px}#mb-now{padding:8px 12px;margin-top:6px;gap:0 12px}#mb-box #mb-play{width:50px;height:50px}.mb-pills{margin:8px 0 6px}}
-@media(min-aspect-ratio:1/1) and (max-height:520px){#mb-in{max-width:860px;display:grid;grid-template:auto auto 1fr/minmax(0,340px) minmax(0,1fr);column-gap:14px}#mb-top{grid-column:1/-1}#mb-now{grid-row:2/4;align-self:start}#mb-list{margin-right:0}}
+@media(min-aspect-ratio:1/1) and (max-height:520px){#mb-in{max-width:860px;display:grid;grid-template:auto auto auto 1fr/minmax(0,340px) minmax(0,1fr);column-gap:14px}#mb-top{grid-column:1/-1}#mb-now{grid-row:2/5;align-self:start}#mb-pickbar{grid-area:3/2}#mb-list{grid-area:4/2;margin-right:0}}
 @media(prefers-reduced-motion:reduce){.play #mb-disc,.play .on .mb-beat i,#home-music.on svg{animation:none}}
 `;
 document.head.append(style);
@@ -125,6 +136,7 @@ const ICON = {
   pause: '<path d="M5.500 2.500h2A1.500 1.500 0 0 1 9 4v12a1.500 1.500 0 0 1-1.500 1.500h-2A1.500 1.500 0 0 1 4 16V4a1.500 1.500 0 0 1 1.500-1.500zM12.500 2.500h2A1.500 1.500 0 0 1 16 4v12a1.500 1.500 0 0 1-1.500 1.500h-2A1.500 1.500 0 0 1 11 16V4a1.500 1.500 0 0 1 1.500-1.500z"/>',
   prev: '<path d="M4 3a1 1 0 0 1 2 0v5.700l9.400-5.900A1 1 0 0 1 17 3.600v12.800a1 1 0 0 1-1.600.800L6 11.300V17a1 1 0 0 1-2 0z"/>',
   next: '<path d="M16 3a1 1 0 0 0-2 0v5.700L4.600 2.800A1 1 0 0 0 3 3.600v12.800a1 1 0 0 0 1.600.800l9.400-5.900V17a1 1 0 0 0 2 0z"/>',
+  check: '<path d="M3.400 10.200a1 1 0 0 1 1.400 0L8 13.400l7.200-7.200a1 1 0 0 1 1.400 1.400l-7.900 7.900a1 1 0 0 1-1.400 0l-3.900-3.900a1 1 0 0 1 0-1.400z"/>',
   down: '<path d="M3.700 7.300a1.200 1.200 0 0 1 1.700 0L10 11.900l4.600-4.600a1.200 1.200 0 0 1 1.700 1.700l-5.400 5.500a1.200 1.200 0 0 1-1.700 0L3.700 9a1.200 1.200 0 0 1 0-1.700z"/>'
 };
 const svg = k => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICON[k]}</svg>`;
@@ -141,6 +153,7 @@ box.innerHTML = `<div id="mb-in"><div id="mb-top"><button id="mb-back" aria-labe
 <div id="mb-keys"><button id="mb-prev" aria-label="앞 곡">${svg('prev')}</button><button id="mb-play"></button><button id="mb-next" aria-label="다음 곡">${svg('next')}</button></div>
 <div id="mb-modes" class="mb-pills" role="group" aria-label="듣는 차례">${Object.keys(MODES).map(m => `<button data-mode="${m}">${MODES[m]}</button>`).join('')}</div></div>
 <div id="mb-tabs" class="mb-pills" role="tablist"><button role="tab" data-tab="songs">노래 듣기</button><button role="tab" data-tab="games">게임 음악 고르기</button></div>
+<div id="mb-pickbar"><span role="status"></span><button id="mb-picked">고른 곡 듣기</button><button id="mb-pickall"></button></div>
 <div id="mb-list"></div></div>`;
 document.querySelector('main').append(box);
 const el = k => box.querySelector('#mb-' + k), list = el('list');
@@ -170,11 +183,14 @@ function play(song) {
 function stop() { wanted = false; stamp++; radio?.pause(); show(); }
 function step(way) {
   if (way < 0 && radio?.currentTime > 4) { radio.currentTime = 0; play(now); return; }
+  const pool = saved.picks.length ? saved.picks.map(songOf) : SONGS; // 고른 곡이 있으면 그 안에서만 돈다
+  let next = now;
   if (saved.mode === 'mix' && way > 0) { // 모두 한 번씩 나온 뒤에 다시 섞는다
-    if (!queue.length) { queue = SONGS.filter(s => s !== now); for (let k = queue.length - 1; k > 0; k--) { const j = Math.floor(Math.random()*(k + 1)); [queue[k], queue[j]] = [queue[j], queue[k]]; } }
-    play(queue.pop()); return;
-  }
-  play(SONGS[(SONGS.indexOf(now) + way + SONGS.length) % SONGS.length]);
+    if (!queue.length) { queue = pool.filter(s => s !== now); for (let k = queue.length - 1; k > 0; k--) { const j = Math.floor(Math.random()*(k + 1)); [queue[k], queue[j]] = [queue[j], queue[k]]; } }
+    next = queue.pop() || now;
+  } else { let k = SONGS.indexOf(now); do k = (k + way + SONGS.length) % SONGS.length; while (!pool.includes(SONGS[k])); next = SONGS[k]; }
+  if (next === now && radio) radio.currentTime = 0; // 한 곡만 골랐으면 그 곡을 처음부터
+  play(next);
 }
 const sounding = () => wanted && !!radio && !radio.paused;
 
@@ -193,19 +209,27 @@ function show() {
   for (const b of list.querySelectorAll('.mb-song')) { b.classList.toggle('on', b.dataset.song === now.id); b.setAttribute('aria-current', String(b.dataset.song === now.id)); }
   showTime();
 }
+function showPicks() {
+  const n = saved.picks.length, bar = el('pickbar'); bar.hidden = tab !== 'songs';
+  bar.firstChild.textContent = n ? `${n}곡 · ${clockOf(saved.picks.reduce((t, id) => t + songOf(id).sec, 0))}` : '들을 곡을 골라 보세요';
+  el('picked').hidden = !n; el('pickall').textContent = n ? '모두 풀기' : '모두 고르기';
+  for (const b of list.querySelectorAll('.mb-check')) b.setAttribute('aria-checked', String(saved.picks.includes(b.dataset.check)));
+}
+function setPicks(ids) { saved.picks = SONGS.filter(s => ids.includes(s.id)).map(s => s.id); queue = []; save(); showPicks(); }
 function rows() {
   for (const b of el('tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-  list.innerHTML = tab === 'songs' ? SONGS.map(s => `<button class="mb-song" data-song="${s.id}"><img src="${gameOf(s.from).art}" alt=""><span>${s.name}</span><b class="mb-beat" aria-hidden="true"><i></i><i></i><i></i></b><em>${clockOf(s.sec)}</em></button>`).join('')
+  list.innerHTML = tab === 'songs' ? SONGS.map(s => `<div class="mb-row"><button class="mb-check" role="checkbox" data-check="${s.id}" aria-label="${s.name} 고르기"><i>${svg('check')}</i></button><button class="mb-song" data-song="${s.id}"><img src="${gameOf(s.from).art}" alt=""><span>${s.name}</span><b class="mb-beat" aria-hidden="true"><i></i><i></i><i></i></b><em>${clockOf(s.sec)}</em></button></div>`).join('')
     : GAMES.map(g => {
       const pick = saved.games[g.id], up = open === g.id;
       return `<div class="mb-game${up ? ' open' : ''}"><button class="mb-head" data-open="${g.id}" aria-expanded="${up}"><img src="${g.art}" alt=""><span>${g.name}<small>${pick ? songOf(pick).name : '원래 음악 · ' + g.own}</small></span>${svg('down')}</button>${up ? `<div class="mb-picks" role="radiogroup" aria-label="${g.name} 음악">${g.note ? `<p>${g.note}</p>` : ''}${[{id: '', name: '원래 음악'}, ...SONGS].map(s => `<button class="mb-pick" role="radio" data-pick="${s.id}" aria-checked="${s.id === (pick || '')}">${s.name}</button>`).join('')}</div>` : ''}</div>`;
     }).join('');
-  show();
+  showPicks(); show();
 }
 list.onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  const {song, pick} = b.dataset;
-  if (song) { if (song === now.id && sounding()) stop(); else { queue = []; play(songOf(song)); } }
+  const {song, pick, check} = b.dataset;
+  if (check) setPicks(saved.picks.includes(check) ? saved.picks.filter(id => id !== check) : [...saved.picks, check]);
+  else if (song) { if (song === now.id && sounding()) stop(); else { queue = []; play(songOf(song)); } }
   else if (b.dataset.open) { const id = b.dataset.open; open = open === id ? null : id; rows(); const h = list.querySelector(`[data-open="${id}"]`); h.focus({preventScroll: true}); if (open) h.parentNode.scrollIntoView({block: 'nearest'}); }
   else if (pick !== undefined) { // 고르면 바로 들려준다
     const top = list.scrollTop; if (pick) { saved.games[open] = pick; play(songOf(pick)); } else { delete saved.games[open]; stop(); }
@@ -213,6 +237,13 @@ list.onclick = e => {
   }
 };
 el('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; rows(); list.scrollTop = 0; } };
+el('picked').onclick = () => { // 섞어서일 때는 고른 곡 가운데 아무 곡부터
+  const ids = saved.picks; if (saved.mode === 'one') { saved.mode = 'all'; save(); }
+  queue = []; const first = songOf(ids[saved.mode === 'mix' ? Math.floor(Math.random()*ids.length) : 0]);
+  if (first === now && radio) radio.currentTime = 0;
+  play(first);
+};
+el('pickall').onclick = () => setPicks(saved.picks.length ? [] : SONGS.map(s => s.id));
 el('modes').onclick = e => { const b = e.target.closest('button'); if (b) { saved.mode = b.dataset.mode; queue = []; save(); show(); } };
 el('play').onclick = () => { if (sounding()) stop(); else play(now); };
 el('prev').onclick = () => step(-1); el('next').onclick = () => step(1);
