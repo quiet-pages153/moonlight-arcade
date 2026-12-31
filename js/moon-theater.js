@@ -3,7 +3,8 @@
 const SHOWS = [
   {title: '친구들을 돌려줘!', src: "assets/video/theater-shoot1.mp4", art: "assets/video/theater-shoot1.webp", length: 29, game: 'rabbit', gameName: '달토끼 슈팅'},
   {title: '마지막 고깔', src: "assets/video/theater-shoot2.mp4", art: "assets/video/theater-shoot2.webp", length: 32, game: 'rabbit', gameName: '달토끼 슈팅'},
-  {title: '내 당근 내놔!', src: "assets/video/theater-1.mp4", art: "assets/video/theater-1.webp", length: 22, game: 'bubble', gameName: '달토끼 버블건'}
+  {title: '내 당근 내놔!', src: "assets/video/theater-1.mp4", art: "assets/video/theater-1.webp", length: 22, game: 'bubble', gameName: '달토끼 버블건'},
+  {title: '내 귀가 왜 이래!', src: "assets/video/theater-bubble2.mp4", art: "assets/video/theater-bubble2.webp", length: 29, game: 'bubble', gameName: '달토끼 버블건'}
 ];
 let show = SHOWS[0];
 const style = document.createElement('style');

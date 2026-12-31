@@ -404,3 +404,8 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 곡 앞 네모로 고르고 [고른 곡 듣기]. 고른 곡이 있으면 차례로·섞어서·앞뒤 곡 모두 그 안에서만 돈다. 없으면 13곡 전부. 저장은 `moonlight-music-v1`의 `picks`.
 - 홈의 극장 설명(`#home-theater-records`)은 index.html에 직접 적혀 있다. 새 편을 넣을 때 `SHOWS`와 함께 고친다(1.91에서 빠뜨림).
 - 시험: `review/music-box/play.py 사진폴더 D`.
+
+### 1.93 (2026-12-31 올림) 극장 4화, 홈 극장 칸 그림
+- 4화 버블건 2편 '내 귀가 왜 이래!'(사용자 확정). 순서는 슈팅 1·2편 → 버블건 1·2편.
+- 홈 극장 칸: 정사각형 그림이 위아래로 잘려서 사용자가 고른 '작은 무대'로 바꿈. `assets/home/v3-icon-stage.png`는 864x272로 가로가 길어 칸 높이에 맞고 양옆 커튼만 잘린다. 그리는 코드 `review/theater/icon/make.py`의 A.
+- 알려진 것: 컴퓨터(1280x800)와 폰 가로에서는 다른 게임 칸 그림의 위아래가 조금 잘린다. 사용자에게 알렸고 아직 안 고침.
