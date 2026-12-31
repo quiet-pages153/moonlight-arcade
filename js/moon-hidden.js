@@ -362,7 +362,7 @@ function draw() {
       pen.fillStyle = glow; pen.beginPath(); pen.arc(0, 0, r, 0, 7); pen.fill();
     }
     pen.rotate(i.turn); const s = i.size*(i.found ? 1.08 : 1); const art = i.found ? i.bright : i.dim;
-    if (i.dot) { const k = i.cell*(i.found ? 1.25 : 1); pen.imageSmoothingEnabled = false; pen.drawImage(art, -art.width*k/2, -art.height*k/2, art.width*k, art.height*k); } else pen.drawImage(art, -s/2, -s/2, s, s);
+    if (i.dot) { const k = i.cell*(i.found ? 1.08 : 1); pen.imageSmoothingEnabled = false; pen.drawImage(art, -art.width*k/2, -art.height*k/2, art.width*k, art.height*k); } else pen.drawImage(art, -s/2, -s/2, s, s);
     pen.restore();
   }
 }
