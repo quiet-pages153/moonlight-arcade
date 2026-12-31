@@ -28,10 +28,10 @@ const GAMES = [
   {id: 'hidden', name: '숨은그림찾기', own: '두 곡 번갈아', loud: -33.8}
 ];
 for (const g of GAMES) g.art = document.querySelector(`[data-game="${g.id}"] .tileArt`)?.src || ''; // 홈 그림을 같이 쓴다
-const KEY = 'moonlight-music-v1', MODES = {all: '차례로', one: '한 곡만', mix: '섞어서'};
+const KEY = 'moonlight-music-v1', MODES = {all: '차례로', one: '한 곡만', mix: '섞어서'}, TIMES = 3;
 let raw; try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
 const songOf = id => SONGS.find(s => s.id === id);
-const saved = {mode: Object.hasOwn(MODES, raw?.mode) ? raw.mode : 'all', last: songOf(raw?.last) ? raw.last : SONGS[0].id, games: {}, picks: SONGS.filter(s => Array.isArray(raw?.picks) && raw.picks.includes(s.id)).map(s => s.id)}; // picks 골라 듣기: 비어 있으면 모든 곡
+const saved = {mode: Object.hasOwn(MODES, raw?.mode) ? raw.mode : 'all', last: songOf(raw?.last) ? raw.last : SONGS[0].id, games: {}, picks: SONGS.filter(s => Array.isArray(raw?.picks) && raw.picks.includes(s.id)).map(s => s.id), repeat: raw?.repeat !== false}; // repeat 3번 돌고 꺼짐(끄면 한 번만), picks 골라 듣기: 비어 있으면 모든 곡
 for (const g of GAMES) if (songOf(raw?.games?.[g.id])) saved.games[g.id] = raw.games[g.id];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
 const level = (song, loud) => Math.min(1, 10**((loud - song.lufs)/20));
@@ -69,7 +69,7 @@ style.textContent = `
 #mb-from{align-self:start;font-size:14px;color:#ffe4a2}
 #mb-bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
 #mb-seek{flex:1;min-width:0;height:26px;margin:0;accent-color:#ffdc74}
-#mb-keys{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:16px}
+#mb-keys{position:relative;grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:16px}
 #mb-keys button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#5a3589}
 #mb-keys svg{width:22px;height:22px;fill:#fff}
 #mb-box #mb-play{width:60px;height:60px;background:#ffdc74}
@@ -79,6 +79,11 @@ style.textContent = `
 #mb-box .mb-pills button{height:32px;padding:0 14px;border-radius:16px;background:#4a2d78;color:#fff;font-weight:800;line-height:1}
 #mb-box .mb-pills button[aria-selected=true],#mb-box .mb-pills button[aria-pressed=true]{background:#ffdc74;color:#2a1240}
 #mb-modes{grid-column:1/-1;justify-content:center;margin:2px 0 0}
+#mb-box #mb-repeat{position:absolute;right:0;top:50%;translate:0 -50%;width:46px;height:46px;border-radius:7px;background:#2b1450;box-shadow:inset 0 0 0 2px #7d5bb8;align-content:center;gap:2px;font-size:14px;font-weight:850;line-height:1;font-variant-numeric:tabular-nums}
+#mb-repeat svg{width:20px;height:20px}
+#mb-box #mb-repeat:active{transform:none}
+#mb-box #mb-repeat[aria-checked=true]{background:#ffdc74;color:#2a1240;box-shadow:none}
+#mb-repeat[aria-checked=true] svg{fill:#2a1240}
 /* 여러 곡 골라 듣기 */
 #mb-pickbar{flex:none;display:flex;align-items:center;gap:6px;min-height:32px;margin:0 0 8px}
 #mb-pickbar span{flex:1;min-width:0;color:#ffe4a2}
@@ -136,6 +141,7 @@ const ICON = {
   pause: '<path d="M5.500 2.500h2A1.500 1.500 0 0 1 9 4v12a1.500 1.500 0 0 1-1.500 1.500h-2A1.500 1.500 0 0 1 4 16V4a1.500 1.500 0 0 1 1.500-1.500zM12.500 2.500h2A1.500 1.500 0 0 1 16 4v12a1.500 1.500 0 0 1-1.500 1.500h-2A1.500 1.500 0 0 1 11 16V4a1.500 1.500 0 0 1 1.500-1.500z"/>',
   prev: '<path d="M4 3a1 1 0 0 1 2 0v5.700l9.400-5.900A1 1 0 0 1 17 3.600v12.800a1 1 0 0 1-1.600.800L6 11.300V17a1 1 0 0 1-2 0z"/>',
   next: '<path d="M16 3a1 1 0 0 0-2 0v5.700L4.600 2.800A1 1 0 0 0 3 3.600v12.800a1 1 0 0 0 1.600.800l9.400-5.900V17a1 1 0 0 0 2 0z"/>',
+  repeat: '<path d="M13 1.600v2.600H6.500A4.500 4.500 0 0 0 2 8.700v1.500a1 1 0 0 0 2 0V8.700a2.500 2.500 0 0 1 2.500-2.500H13v2.600l4.600-3.600zM7 18.400v-2.600h6.500a4.500 4.500 0 0 0 4.500-4.500V9.800a1 1 0 0 0-2 0v1.500a2.500 2.500 0 0 1-2.500 2.500H7v-2.600l-4.600 3.600z"/>',
   check: '<path d="M3.400 10.200a1 1 0 0 1 1.400 0L8 13.400l7.200-7.200a1 1 0 0 1 1.400 1.400l-7.900 7.900a1 1 0 0 1-1.400 0l-3.900-3.900a1 1 0 0 1 0-1.400z"/>',
   down: '<path d="M3.700 7.300a1.200 1.200 0 0 1 1.700 0L10 11.900l4.600-4.600a1.200 1.200 0 0 1 1.700 1.700l-5.400 5.500a1.200 1.200 0 0 1-1.700 0L3.700 9a1.200 1.200 0 0 1 0-1.700z"/>'
 };
@@ -150,7 +156,7 @@ box.id = 'mb-box'; box.hidden = true; box.setAttribute('role', 'dialog'); box.se
 box.innerHTML = `<div id="mb-in"><div id="mb-top"><button id="mb-back" aria-label="오락실로">❮</button><strong id="mb-title">음악 상자</strong></div>
 <div id="mb-now"><div id="mb-disc" aria-hidden="true"></div><div id="mb-name" role="status"></div><div id="mb-from"></div>
 <div id="mb-bar"><span id="mb-at">0:00</span><input id="mb-seek" type="range" min="0" max="100" step="1" value="0" aria-label="곡 위치"><span id="mb-end"></span></div>
-<div id="mb-keys"><button id="mb-prev" aria-label="앞 곡">${svg('prev')}</button><button id="mb-play"></button><button id="mb-next" aria-label="다음 곡">${svg('next')}</button></div>
+<div id="mb-keys"><button id="mb-prev" aria-label="앞 곡">${svg('prev')}</button><button id="mb-play"></button><button id="mb-next" aria-label="다음 곡">${svg('next')}</button><button id="mb-repeat" role="checkbox" aria-label="3번 듣고 끄기">${svg('repeat')}<span></span></button></div>
 <div id="mb-modes" class="mb-pills" role="group" aria-label="듣는 차례">${Object.keys(MODES).map(m => `<button data-mode="${m}">${MODES[m]}</button>`).join('')}</div></div>
 <div id="mb-tabs" class="mb-pills" role="tablist"><button role="tab" data-tab="songs">노래 듣기</button><button role="tab" data-tab="games">게임 음악 고르기</button></div>
 <div id="mb-pickbar"><span role="status"></span><button id="mb-picked">고른 곡 듣기</button><button id="mb-pickall"></button></div>
@@ -158,13 +164,13 @@ box.innerHTML = `<div id="mb-in"><div id="mb-top"><button id="mb-back" aria-labe
 document.querySelector('main').append(box);
 const el = k => box.querySelector('#mb-' + k), list = el('list');
 const gameOf = id => GAMES.find(g => g.id === id), clockOf = s => Math.floor(s/60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-let radio = null, now = songOf(saved.last), tab = 'songs', open = null, queue = [], failed = false, wanted = false, dragging = false, stamp = 0;
+let radio = null, now = songOf(saved.last), tab = 'songs', open = null, queue = null, played = 0, failed = false, wanted = false, dragging = false, stamp = 0;
 
 /* ---------- 듣기 ---------- */
 function player() {
   if (radio) return radio;
   radio = new Audio(); radio.preload = 'auto';
-  radio.addEventListener('ended', () => { if (saved.mode === 'one') play(now); else step(1); });
+  radio.addEventListener('ended', () => { ended(); });
   for (const t of ['play', 'pause', 'loadedmetadata']) radio.addEventListener(t, show);
   radio.addEventListener('timeupdate', showTime);
   return radio;
@@ -181,15 +187,29 @@ function play(song) {
   show();
 }
 function stop() { wanted = false; stamp++; radio?.pause(); show(); }
+const pool = () => saved.picks.length ? saved.picks.map(songOf) : SONGS; // 고른 곡이 있으면 그 안에서만 돈다
+const round = () => saved.mode === 'one' ? 1 : pool().length, limit = () => round()*(saved.repeat ? TIMES : 1);
+function restart() { played = 0; queue = null; } // 새로 고르면 1바퀴째부터 다시 센다
+function mixed(songs) { for (let k = songs.length - 1; k > 0; k--) { const j = Math.floor(Math.random()*(k + 1)); [songs[k], songs[j]] = [songs[j], songs[k]]; } return songs; }
+function near(way) { // 앞이나 뒤의 곡
+  const songs = pool();
+  if (saved.mode === 'mix' && way > 0) { // 모두 한 번씩 나온 뒤에 다시 섞는다
+    if (!queue) queue = mixed(songs.filter(s => s !== now));
+    if (!queue.length) { queue = mixed([...songs]); if (queue.at(-1) === now) queue.unshift(queue.pop()); } // 같은 곡이 이어 나오지 않게
+    return queue.pop();
+  }
+  let k = SONGS.indexOf(now); do k = (k + way + SONGS.length) % SONGS.length; while (!songs.includes(SONGS[k])); return SONGS[k];
+}
+function ended() { // 곡이 저절로 끝났을 때만 여기로 온다. 다 돌았으면 끈다
+  if (saved.mode === 'one' || pool().includes(now)) played++;
+  const over = played >= limit(), next = saved.mode === 'one' ? now : near(1);
+  if (!over) { play(next); return; }
+  restart(); now = next; saved.last = now.id; save(); stop();
+}
 function step(way) {
   if (way < 0 && radio?.currentTime > 4) { radio.currentTime = 0; play(now); return; }
-  const pool = saved.picks.length ? saved.picks.map(songOf) : SONGS; // 고른 곡이 있으면 그 안에서만 돈다
-  let next = now;
-  if (saved.mode === 'mix' && way > 0) { // 모두 한 번씩 나온 뒤에 다시 섞는다
-    if (!queue.length) { queue = pool.filter(s => s !== now); for (let k = queue.length - 1; k > 0; k--) { const j = Math.floor(Math.random()*(k + 1)); [queue[k], queue[j]] = [queue[j], queue[k]]; } }
-    next = queue.pop() || now;
-  } else { let k = SONGS.indexOf(now); do k = (k + way + SONGS.length) % SONGS.length; while (!pool.includes(SONGS[k])); next = SONGS[k]; }
-  if (next === now && radio) radio.currentTime = 0; // 한 곡만 골랐으면 그 곡을 처음부터
+  if (saved.mode !== 'one') played = Math.max(0, Math.min(limit() - 1, played + way)); else played = 0;
+  const next = near(way); if (next === now && radio) radio.currentTime = 0; // 한 곡만 골랐으면 그 곡을 처음부터
   play(next);
 }
 const sounding = () => wanted && !!radio && !radio.paused;
@@ -204,6 +224,7 @@ function show() {
   const on = sounding(); box.classList.toggle('play', on); opener.classList.toggle('on', on); opener.setAttribute('aria-label', on ? '음악 상자, ' + now.name + ' 나오는 중' : '음악 상자');
   el('disc').style.backgroundImage = `url("${gameOf(now.from).art}")`; el('name').textContent = now.name;
   el('from').textContent = failed ? '못 불러왔어요. 인터넷을 확인하고 다시 눌러 주세요' : gameOf(now.from).name;
+  const rep = el('repeat'), turn = Math.floor(played/round()) + 1; rep.setAttribute('aria-checked', String(saved.repeat)); rep.lastChild.textContent = saved.repeat && (on || played) ? `${turn}/${TIMES}` : TIMES + '번';
   el('play').innerHTML = svg(on ? 'pause' : 'play'); el('play').setAttribute('aria-label', on ? '멈추기' : '듣기');
   for (const b of el('modes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === saved.mode));
   for (const b of list.querySelectorAll('.mb-song')) { b.classList.toggle('on', b.dataset.song === now.id); b.setAttribute('aria-current', String(b.dataset.song === now.id)); }
@@ -215,7 +236,7 @@ function showPicks() {
   el('picked').hidden = !n; el('pickall').textContent = n ? '모두 풀기' : '모두 고르기';
   for (const b of list.querySelectorAll('.mb-check')) b.setAttribute('aria-checked', String(saved.picks.includes(b.dataset.check)));
 }
-function setPicks(ids) { saved.picks = SONGS.filter(s => ids.includes(s.id)).map(s => s.id); queue = []; save(); showPicks(); }
+function setPicks(ids) { saved.picks = SONGS.filter(s => ids.includes(s.id)).map(s => s.id); restart(); save(); showPicks(); show(); }
 function rows() {
   for (const b of el('tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   list.innerHTML = tab === 'songs' ? SONGS.map(s => `<div class="mb-row"><button class="mb-check" role="checkbox" data-check="${s.id}" aria-label="${s.name} 고르기"><i>${svg('check')}</i></button><button class="mb-song" data-song="${s.id}"><img src="${gameOf(s.from).art}" alt=""><span>${s.name}</span><b class="mb-beat" aria-hidden="true"><i></i><i></i><i></i></b><em>${clockOf(s.sec)}</em></button></div>`).join('')
@@ -229,23 +250,24 @@ list.onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const {song, pick, check} = b.dataset;
   if (check) setPicks(saved.picks.includes(check) ? saved.picks.filter(id => id !== check) : [...saved.picks, check]);
-  else if (song) { if (song === now.id && sounding()) stop(); else { queue = []; play(songOf(song)); } }
+  else if (song) { if (song === now.id && sounding()) stop(); else { if (song !== now.id || !played) restart(); play(songOf(song)); } }
   else if (b.dataset.open) { const id = b.dataset.open; open = open === id ? null : id; rows(); const h = list.querySelector(`[data-open="${id}"]`); h.focus({preventScroll: true}); if (open) h.parentNode.scrollIntoView({block: 'nearest'}); }
   else if (pick !== undefined) { // 고르면 바로 들려준다
-    const top = list.scrollTop; if (pick) { saved.games[open] = pick; play(songOf(pick)); } else { delete saved.games[open]; stop(); }
+    const top = list.scrollTop; restart(); if (pick) { saved.games[open] = pick; play(songOf(pick)); } else { delete saved.games[open]; stop(); }
     save(); rows(); list.scrollTop = top; list.querySelector(`[data-pick="${pick}"]`).focus({preventScroll: true});
   }
 };
 el('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; rows(); list.scrollTop = 0; } };
 el('picked').onclick = () => { // 섞어서일 때는 고른 곡 가운데 아무 곡부터
   const ids = saved.picks; if (saved.mode === 'one') { saved.mode = 'all'; save(); }
-  queue = []; const first = songOf(ids[saved.mode === 'mix' ? Math.floor(Math.random()*ids.length) : 0]);
+  restart(); const first = songOf(ids[saved.mode === 'mix' ? Math.floor(Math.random()*ids.length) : 0]);
   if (first === now && radio) radio.currentTime = 0;
   play(first);
 };
 el('pickall').onclick = () => setPicks(saved.picks.length ? [] : SONGS.map(s => s.id));
-el('modes').onclick = e => { const b = e.target.closest('button'); if (b) { saved.mode = b.dataset.mode; queue = []; save(); show(); } };
+el('modes').onclick = e => { const b = e.target.closest('button'); if (b) { saved.mode = b.dataset.mode; restart(); save(); show(); } };
 el('play').onclick = () => { if (sounding()) stop(); else play(now); };
+el('repeat').onclick = () => { saved.repeat = !saved.repeat; played %= round(); save(); show(); };
 el('prev').onclick = () => step(-1); el('next').onclick = () => step(1);
 el('seek').oninput = () => { dragging = true; el('at').textContent = clockOf(+el('seek').value); };
 el('seek').onchange = () => { dragging = false; if (radio?.pick === now.src) radio.currentTime = +el('seek').value; showTime(); };
