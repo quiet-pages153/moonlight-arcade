@@ -6,7 +6,7 @@
 const place = (cols, rows, off, skip) => Array.from({length: cols*rows}, (_, i) => [i % cols + off, Math.floor(i/cols) + off]).filter(([x, y]) => !skip || x !== skip[0] || y !== skip[1]);
 // w·h 판 크기(카드 수), layers 아래 단부터 카드 자리, ships 우주선 토끼 최대 수, peeks 살짝 보기, slip [별 3개 실수 한도, 별 2개 한도], mix [k] k단과 k+1단에 나뉜 짝 수, glimpse 새로 열린 카드를 보여 주는 시간(ms)
 const TIERS = {
-  baby: {name: '유아용', info: '큰 카드 6장', w: 2, h: 3, layers: [place(2, 3, 0)], ships: 1, peeks: 2, mix: [], glimpse: 0, slip: [2, 4], show: 3000},
+  baby: {name: '아주 쉬움', info: '큰 카드 6장', w: 2, h: 3, layers: [place(2, 3, 0)], ships: 1, peeks: 2, mix: [], glimpse: 0, slip: [2, 4], show: 3000},
   easy: {name: '쉬움', info: '한 면 12장', w: 3, h: 4, layers: [place(3, 4, 0)], ships: 1, peeks: 1, mix: [], glimpse: 0, slip: [2, 5]},
   normal: {name: '보통', info: '2단 24장', w: 4, h: 4, layers: [place(4, 4, 0), place(3, 3, .5, [1.5, 1.5])], ships: 2, peeks: 2, mix: [2], glimpse: 2000, slip: [4, 9]},
   hard: {name: '어려움', info: '3단 38장', w: 4, h: 5, layers: [place(4, 5, 0), place(3, 4, .5), place(2, 3, 1)], ships: 6, peeks: 3, mix: [2, 2], glimpse: 2500, slip: [6, 14]}

@@ -110,7 +110,7 @@ main:has(#lg-game:not([hidden])){width:100%;border-inline:0}
 #lg-tag{position:absolute;z-index:3;translate:-50% 0;height:30px;padding:0 14px;display:flex;align-items:center;gap:9px;border-radius:5px;background:linear-gradient(#ffe7a0,#e2a03a);box-shadow:inset 0 0 0 2px #fff3c4,0 0 0 2px #5a2d12,0 5px 10px #0008;color:#3a1a08;font-size:16px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
 #lg-time{font-size:14px;font-weight:800}
 .lg-clue{display:flex;border-radius:6px;color:#f6ecff;font-size:var(--cf);line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
-#lg-board.framed :is(.lg-cell,.lg-line){visibility:hidden}
+#lg-board.framed>:not(#lg-frame):not(#lg-tag):not(#lg-pic){visibility:hidden}
 .lg-clue.row{align-items:center;justify-content:flex-end;gap:5px;padding-right:6px;margin-right:12px}
 .lg-clue.col{flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding-bottom:4px;margin-bottom:12px}
 .lg-clue i{font-style:normal}
@@ -392,9 +392,11 @@ function layout() {
   if (shell.hidden || !state) return;
   const {W, H, rows, cols} = state, gap = 2, lead = 4, trim = 15, plate = 23; // lead 숫자 쪽 여백, trim 액자 테두리, plate 이름표 자리
   const small = space.clientHeight < H*25 + 110 || space.clientWidth < 330, cf = space.clientHeight < 260 ? 11 : small ? 14 : 16;
-  const cw = Math.max(...rows.map(r => r.reduce((s, n) => s + (n > 9 ? cf*1.16 : cf*.6) + 5, 7)), 24) + 12;
-  const ch = Math.max(...cols.map(c => c.length*(cf + 2) + 6), 24) + 12;
-  const cell = Math.max(11, Math.floor(Math.min(60, (space.clientWidth - lead - trim - cw - W*gap)/W, (space.clientHeight - plate - lead - trim - ch - H*gap)/H)));
+  const hung = grid.classList.contains('framed'); // 다 풀면 숫자를 치우고 그림책에서 보던 크기로 액자에 건다
+  const cw = hung ? 0 : Math.max(...rows.map(r => r.reduce((s, n) => s + (n > 9 ? cf*1.16 : cf*.6) + 5, 7)), 24) + 12;
+  const ch = hung ? 0 : Math.max(...cols.map(c => c.length*(cf + 2) + 6), 24) + 12;
+  const top = hung ? Math.round(Math.min(150, Math.max(112, Math.min(space.clientWidth, space.clientHeight)*.3))/Math.max(W, H)) : state.p?.tier === 'easy' ? Math.max(W > 5 ? 28 : 36, Math.min(space.clientWidth, space.clientHeight)*(W > 5 ? .07 : .09)) : 60; // 쉬움은 판이 확대돼 보이지 않게 작게. 그림책에서 보는 그림 느낌이 나도록
+  const cell = Math.max(hung ? 5 : 11, Math.floor(Math.min(top, (space.clientWidth - lead - trim - cw - W*gap)/W, (space.clientHeight - plate - lead - trim - ch - H*gap)/H)));
   for (const [k, v] of Object.entries({gap, cw: Math.ceil(cw), ch: Math.ceil(ch), cell, cf})) grid.style.setProperty('--' + k, v + 'px');
   grid.style.setProperty('--pad', `${lead}px ${trim}px ${trim}px ${lead}px`); grid.style.setProperty('--w', W); grid.style.setProperty('--h', H);
   const x0 = lead + Math.ceil(cw) + gap, y0 = lead + Math.ceil(ch) + gap, pitchPx = cell + gap;
@@ -581,7 +583,7 @@ function win() {
   sound.win(); mood('happy');
   later(() => {
     say(practice ? '하트가 나왔어요!' : rest || '제가 액자에 걸어 둘게요!');
-    const pic = drawPic(p); pic.id = 'lg-pic'; grid.append(pic); placePic(pic); grid.classList.add('framed'); el('level').textContent = p.name;
+    const pic = drawPic(p); pic.id = 'lg-pic'; grid.append(pic); grid.classList.add('framed'); layout(); placePic(pic); el('level').textContent = p.name;
     if (!calm.matches) { const flash = document.createElement('div'); flash.id = 'lg-flash'; shell.append(flash); later(() => flash.remove(), 700); }
     const big = document.createElement('div'); big.id = 'lg-big'; big.textContent = p.name + '!'; shell.append(big); later(() => big.remove(), 2300);
     const [x, y] = center(Math.floor(H/2)*W + Math.floor(W/2));

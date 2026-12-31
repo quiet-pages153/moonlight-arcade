@@ -1,22 +1,26 @@
 (() => {
 'use strict';
 // 숨은그림찾기 (2026-12-31). 기획은 moonlight-arcade-handoff.md 1.87절·1.90절.
-// 카드 뒤집기의 숨은 그림 15장은 그대로 두고 그 위에 물건을 숨긴다. 지는 일은 없고 헛짚으면 별이 줄어든다.
-// 유아용(baby): 큰 물건 그림을 얹는다. 나머지: 그 자리 색의 도트로 그린다(js/hidden-things.js, 그림마다 12자리).
+// 카드 뒤집기의 숨은 그림 27장 위에 물건을 숨긴다. 단계마다 그림이 다르다(LIST). 지는 일은 없고 헛짚으면 별이 줄어든다.
+// 유아용(baby): 큰 물건 그림을 얹는다. 나머지: 그 자리 색의 도트로 그린다(js/hidden-things.js, 그림마다 쉬움 12곳, 보통 13곳, 어려움 15곳).
 // n 물건 수, mix [잘 보임, 중간, 어려움] 개수, veil 바탕색을 더 섞는 정도, size·tint 유아용 물건 크기·물드는 정도, slip [별 3개 헛짚기 한도, 별 2개 한도]
 const TIERS = {
-  baby: {name: '유아용', info: '큰 물건 6개', n: 6, size: 92, tint: .55, hints: 3, slip: [3, 8]},
-  easy: {name: '쉬움', info: '물건 6개', n: 6, mix: [3, 2, 1], veil: 0, hints: 3, slip: [3, 8]},
-  normal: {name: '보통', info: '물건 8개', n: 8, mix: [2, 4, 2], veil: 0, hints: 3, slip: [3, 8]},
-  hard: {name: '어려움', info: '꼭꼭 숨은 10개', n: 10, mix: [1, 5, 4], veil: .22, hints: 3, slip: [4, 10]}
+  baby: {name: '아주 쉬움', info: '큰 물건 6개', n: 6, size: 92, tint: .55, hints: 3, slip: [3, 8]},
+  easy: {name: '쉬움', info: '물건 8개', n: 8, mix: [4, 3, 1], veil: 0, hints: 3, slip: [3, 8]},
+  normal: {name: '보통', info: '물건 10개', n: 10, mix: [2, 5, 3], veil: 0, hints: 3, slip: [3, 8]},
+  hard: {name: '어려움', info: '꼭꼭 숨은 12개', n: 12, mix: [1, 6, 5], veil: .22, hints: 3, slip: [4, 10]}
 };
-const SPOTS = window.moonlightHiddenSpots, THINGS = window.moonlightThings, PLACES = window.moonlightThingSpots, PICS = window.moonlightPictures.filter(p => PLACES[p.id]);
+const SPOTS = window.moonlightHiddenSpots, THINGS = window.moonlightThings, PLACES = window.moonlightThingSpots, PICS = window.moonlightPictures;
+// 단계마다 나오는 그림 여덟 장. 쉬움부터는 카드 뒤집기와 같은 단계, 아주 쉬움은 그 단계 세 장에 쉬움 다섯 장을 더한다
+const LIST = {}; for (const t of Object.keys(TIERS)) LIST[t] = PICS.filter(p => p.tier === t);
+for (const id of ['mochi', 'candy', 'carrot', 'picnic', 'umbrella']) LIST.baby.push(PICS.find(p => p.id === id));
+const ALL = Object.values(LIST).reduce((s, l) => s + l.length, 0);
 // assets/sprites/hidden-items.webp 안의 순서(가로 6칸)
 const ITEMS = ['열쇠', '숟가락', '연필', '단추', '장갑', '양말', '찻주전자', '빗', '깃털', '고깔모자', '가위', '반지',
   '칫솔', '안경', '전구', '자석', '나비넥타이', '주사위', '슬리퍼', '바나나', '지팡이 사탕', '실타래', '나팔', '자물쇠'];
 const BAN = {library: [6, 9], camp: [9], sea: [13], picnic: [1, 16], candy: [16], park: [9, 16], umbrella: [20], market: [14, 16]}; // 그림에 이미 비슷한 물건이 있어 헷갈리는 것
 // 형체를 알아보기 힘들던 자리(PLACES의 순서). 흐린 색과 또렷한 색의 중간으로 그린다
-const CLEAR = {mochi: [6], candy: [1, 2, 8, 10], carrot: [0, 5], picnic: [8], umbrella: [1, 7, 9], spa: [3, 5, 7], arcade: [8, 10], camp: [2, 8, 9, 10], fishing: [5, 9], sea: [4, 7, 8, 11], library: [4, 6, 8, 10, 11], snow: [1, 5], park: [0, 4, 5, 8, 11], whale: [3, 8, 10], market: [5, 9, 11]};
+const CLEAR = {mochi: [6], candy: [1, 2, 8, 10], carrot: [0, 5], picnic: [8], umbrella: [1, 7, 9], berry: [4, 9], train: [1, 3, 4, 9], cake: [4, 9], spa: [3, 5, 7], arcade: [8, 10], camp: [2, 8, 9, 10], fishing: [5, 9], sea: [4, 7, 8, 11], maple: [0, 2, 4, 5, 7, 8, 9, 11], concert: [2, 3, 4, 5, 8, 9, 11], balloon: [2, 3, 5, 8, 9, 11], library: [4, 6, 8, 10, 11, 13], snow: [1, 5, 13], park: [0, 4, 5, 8, 11, 13], whale: [3, 8, 10, 13], market: [5, 9, 11, 13], fleet: [1, 4, 6, 7, 8, 9, 11, 13, 14], garage: [1, 4, 6, 8, 9, 11, 13, 14], meteor: [1, 4, 6, 7, 8, 9, 11, 13, 14]};
 const W = 800, H = 1200, CELL = 128, COLS = 6, REST_EVERY = 3;
 const KEY = 'moonlight-hidden-v1';
 const count = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
@@ -27,12 +31,13 @@ if (typeof saved?.tier !== 'string' || typeof saved.last !== 'string' || typeof 
 if (saved && saved.ver !== 2 && saved.done && typeof saved.done === 'object') saved.done = {...saved.done, baby: saved.done.baby || saved.done.easy, easy: {}}; // 1.89까지의 '쉬움'은 1.90에서 '유아용'이 됐다. 그 기록을 옮긴다
 
 const records = {ver: 2, tier: Object.hasOwn(TIERS, saved?.tier) ? saved.tier : 'easy', music: saved?.music !== false, effects: saved?.effects !== false, fold: saved?.fold === true,
-  day: {date: String(saved?.day?.date || ''), n: count(saved?.day?.n)}, last: String(saved?.last || ''), done: {baby: {}, easy: {}, normal: {}, hard: {}}};
-for (const t of Object.keys(TIERS)) for (const p of PICS) {
+  day: {date: String(saved?.day?.date || ''), n: count(saved?.day?.n)}, last: String(saved?.last || ''), done: {baby: {}, easy: {}, normal: {}, hard: {}}, kept: saved?.kept && typeof saved.kept === 'object' ? saved.kept : {}};
+for (const t of Object.keys(TIERS)) for (const [id, d] of Object.entries(saved?.done?.[t] || {})) if (!LIST[t].some(p => p.id === id)) (records.kept[t] ||= {})[id] = d; // 1.95까지 60판이던 때의 기록. 지우지 않고 따로 둔다
+for (const t of Object.keys(TIERS)) for (const p of LIST[t]) {
   const d = saved?.done?.[t]?.[p.id];
   if (d && d.stars >= 1 && d.stars <= 3 && Number.isFinite(d.time) && d.time >= 0) records.done[t][p.id] = {stars: Math.floor(d.stars), time: d.time};
 }
-const laps = window.moonlightLaps(saved?.laps, Object.keys(TIERS), () => PICS, (t, p) => !!records.done[t][p.id]); records.laps = laps.laps;
+const laps = window.moonlightLaps(saved?.laps, Object.keys(TIERS), t => LIST[t], (t, p) => !!records.done[t][p.id]); records.laps = laps.laps;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(records)); } catch {} }
 const totalDone = () => Object.values(records.done).reduce((s, d) => s + Object.keys(d).length, 0);
 
@@ -81,7 +86,7 @@ main:has(#mh-game:not([hidden])){width:100%;border-inline:0}
 #mh-fold svg{width:16px;height:16px;fill:#8a4b1c;transition:rotate .2s}
 .fold #mh-fold svg{rotate:180deg}
 #mh-tray{--cell:58px;display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:3px 4px}
-.fold #mh-tray{--cell:32px;grid-template-columns:repeat(var(--n,8),minmax(0,1fr))}
+.fold #mh-tray{--cell:min(32px,calc((100vw - 60px)/var(--n,8)));grid-template-columns:repeat(var(--n,8),minmax(0,1fr))}
 .mh-item{position:relative;height:var(--cell)}
 .mh-item::before{content:'';position:absolute;left:50%;top:0;width:var(--cell);height:var(--cell);translate:-50% 0;background:url("${ART.items}") var(--at)/${COLS*100}% 400% no-repeat}
 .mh-item.dot::before{display:none}
@@ -148,7 +153,7 @@ main:has(#mh-game:not([hidden])){width:100%;border-inline:0}
 #mh-booktop{display:flex;align-items:center;gap:8px}
 #mh-booktop strong{font-size:20px;font-weight:900;color:#ffdc74}
 #mh-tabs{display:flex;gap:6px;margin:10px 0 8px}
-#mh-game #mh-tabs button{height:32px;min-height:0;padding:0 13px;border:0;border-radius:16px;background:#4a2d78;color:#fff;font:800 16px/1 system-ui,sans-serif}
+#mh-game #mh-tabs button{height:32px;min-height:0;padding:0 min(13px,3.2vw);white-space:nowrap;border:0;border-radius:16px;background:#4a2d78;color:#fff;font:800 16px/1 system-ui,sans-serif}
 #mh-game #mh-tabs button[aria-selected=true]{background:#ffdc74;color:#2a1240}
 #mh-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .mh-pic{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:0;background:none;color:#fff;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #170730}
@@ -372,11 +377,16 @@ function paint(sheet, item, tint) { // 물건을 그 자리의 어두운·중간
   }
   g.putImageData(px, 0, 0); return c;
 }
+const SHINE = 1100; // 찾은 물건이 제 색으로 반짝이다 사라지는 시간. 그 뒤에는 원래 그림이 보인다
+function fade(game) { if (state !== game) return; draw(); if (game.items.some(i => i.found && performance.now() - i.at < SHINE)) requestAnimationFrame(() => fade(game)); }
 function draw() {
+  const now = performance.now();
   pen.clearRect(0, 0, W, H); pen.drawImage(state.image, 0, 0, W, H);
   for (const i of [...state.items].sort((a, b) => a.found - b.found)) {
+    const gone = i.found ? (now - i.at)/SHINE : 0; if (gone >= 1) continue;
     pen.save(); pen.translate(i.x, i.y);
-    if (i.found) { // 찾은 물건은 제 색으로 빛난다
+    if (gone > .45) { pen.globalAlpha = (1 - gone)/.55; if (!calm.matches) pen.scale(1 + (gone - .45)*.9, 1 + (gone - .45)*.9); }
+    if (i.found) { // 찾은 물건은 제 색으로 빛난 뒤 사라진다
       const r = i.size*.78, glow = pen.createRadialGradient(0, 0, r*.3, 0, 0, r); glow.addColorStop(0, '#fff6cf'); glow.addColorStop(.7, '#ffdc74cc'); glow.addColorStop(1, '#ffdc7400');
       pen.fillStyle = glow; pen.beginPath(); pen.arc(0, 0, r, 0, 7); pen.fill();
     }
@@ -410,7 +420,7 @@ async function play(pic, tierName) {
   game.phase = 'playing'; draw(); layout(); showLeft(); showHints();
   if (closed()) { runClock(); board.focus({preventScroll: true}); } // 여는 동안 창을 띄웠으면 시계는 닫을 때 간다
   if (document.hidden) { pause(); return; }
-  sound.start(); say(laps.open(tierName) ? `${TIERS[tierName].name} ${PICS.indexOf(pic) + 1}번째 그림이에요!` : tierName === 'hard' ? '꼭꼭 숨었어요. 크게 보면 잘 보여요!' : '수첩 속 물건을 찾아요!', true, 4500); syncMusic();
+  sound.start(); say(laps.open(tierName) ? `${TIERS[tierName].name} ${LIST[tierName].indexOf(pic) + 1}번째 그림이에요!` : tierName === 'hard' ? '꼭꼭 숨었어요. 크게 보면 잘 보여요!' : '수첩 속 물건을 찾아요!', true, 4500); syncMusic();
 }
 const base = () => Math.max(80, Math.min(board.clientWidth, board.clientHeight*W/H)); // 그림이 다 보이는 폭
 const cover = () => { const w = base(); return Math.min(1.5, Math.max(board.clientWidth/w, board.clientHeight/(w*H/W))); }; // 빈틈없이 채우는 배율(너무 커지지 않게 1.5배까지)
@@ -492,10 +502,10 @@ function pick(x, y) {
   if (near) found(near.i); else miss(x, y);
 }
 function found(i) {
-  const game = state, now = elapsed(); i.found = true; game.left--; game.mash = [];
+  const game = state, now = elapsed(); i.found = true; i.at = performance.now(); game.left--; game.mash = [];
   game.combo = game.combo && now - game.comboAt < 6000 ? game.combo + 1 : 1; game.comboAt = now;
   view.querySelectorAll('.mh-hint').forEach(n => n.remove());
-  draw(); mark('mh-ring', i.x, i.y, i.size*1.5, 700); const [px, py] = onScreen(i.x, i.y); burst(px, py, Math.min(34, 18 + game.combo*4), 8, 24);
+  fade(game); mark('mh-ring', i.x, i.y, i.size*1.5, 700); const [px, py] = onScreen(i.x, i.y); burst(px, py, Math.min(34, 18 + game.combo*4), 8, 24);
   i.node.classList.add('on', 'get'); i.node.setAttribute('aria-label', i.name + ' 찾음'); showLeft(); sound.found(game.combo); mood('happy', 1000);
   if (game.combo > 1) { big(game.combo + '연속!', true); say(i.name + '! 빠르게 찾았어요!', true, 1800); } else say(i.name + ', ' + CHEERS[game.left % CHEERS.length], false, 1800);
   if (!game.left) { freeze(); game.phase = 'clearing'; later(win, 700); }
@@ -531,7 +541,7 @@ function win() {
   if (!calm.matches) { const flash = document.createElement('div'); flash.id = 'mh-flash'; shell.append(flash); later(() => flash.remove(), 700); }
   state.items.forEach((i, k) => later(() => { const [x, y] = onScreen(i.x, i.y); burst(x, y, 22, 8, 24); }, 150 + k*90));
   later(() => {
-    const total = totalDone(), all = PICS.length*Object.keys(TIERS).length, next = nextPic(tier), tierDone = !old && PICS.every(p => own[p.id]), allDone = !old && total === all, lapDone = lap && !laps.open(tier);
+    const total = totalDone(), all = ALL, next = nextPic(tier), tierDone = !old && LIST[tier].every(p => own[p.id]), allDone = !old && total === all, lapDone = lap && !laps.open(tier);
     if (tierDone || lapDone) { const w = shell.clientWidth, h = shell.clientHeight; for (let k = 0; k < 6; k++) later(() => { burst(w*(.15 + Math.random()*.7), h*(.15 + Math.random()*.4), 40, 9, 26); sound.found(k + 1); }, k*380); }
     el('play').hidden = true; el('result').hidden = el('rabbit').hidden = false;
     el('rtitle').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars) + ' ' + pic.name;
@@ -586,9 +596,9 @@ function openBook(from) {
   showShelf(); el('book').scrollTop = 0; el('bookback').focus({preventScroll: true}); syncMusic();
 }
 function showShelf() {
-  el('booktitle').textContent = `탐정 그림첩 ${totalDone()}/${PICS.length*Object.keys(TIERS).length}`;
+  el('booktitle').textContent = `탐정 그림첩 ${totalDone()}/${ALL}`;
   for (const b of el('tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === bookTier));
-  el('list').replaceChildren(...PICS.map((p, k) => {
+  el('list').replaceChildren(...LIST[bookTier].map((p, k) => {
     const b = document.createElement('button'), art = document.createElement('span'), stars = document.createElement('em'), d = records.done[bookTier][p.id];
     b.className = 'mh-pic'; art.className = 'art' + (d ? '' : ' q'); if (d) art.style.backgroundImage = `url("${p.src}")`; else art.textContent = k + 1;
     stars.textContent = d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : '\u00a0';
@@ -637,6 +647,7 @@ el('fold').onclick = () => { records.fold = !records.fold; save(); sound.tap(); 
 el('bookopen').onclick = () => openBook(state?.phase === 'won' ? 'result' : 'play');
 el('bookback').onclick = closeBook;
 document.addEventListener('visibilitychange', () => { if (document.hidden && playable()) pause(); else syncMusic(); });
-if (location.pathname.includes('/review/')) window.__mh = {state: () => state, records, PICS, TIERS, ITEMS, SPOTS, hide, pick, apply: applyZoom, play: (id, t) => play(PICS.find(p => p.id === id), t)};
+window.moonlightHiddenHas = (t, id) => LIST[t].some(p => p.id === id); window.moonlightArcade.refreshHomeRecords?.(); // 홈 기록은 지금 있는 판만 센다
+if (location.pathname.includes('/review/')) window.__mh = {state: () => state, records, PICS, LIST, TIERS, ITEMS, SPOTS, hide, pick, apply: applyZoom, play: (id, t) => play(PICS.find(p => p.id === id), t)};
 window.moonlightArcade.register('hidden', {start});
 })();
