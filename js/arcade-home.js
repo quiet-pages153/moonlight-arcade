@@ -163,8 +163,8 @@ function refreshHomeRecords(){
   }
   if(hidden){
     let done=[];
-    try { const all=JSON.parse(localStorage.getItem(hiddenRecordKey))?.done||{}; done=['easy','normal','hard'].flatMap(t=>Object.values(all[t]||{})).filter(d=>d&&d.stars>=1&&d.stars<=3&&Number.isFinite(d.time)); } catch {}
-    get('home-hidden-count').textContent=done.length+'/45';
+    try { const all=JSON.parse(localStorage.getItem(hiddenRecordKey))?.done||{}; done=['baby','easy','normal','hard'].flatMap(t=>Object.values(all[t]||{})).filter(d=>d&&d.stars>=1&&d.stars<=3&&Number.isFinite(d.time)); } catch {}
+    get('home-hidden-count').textContent=done.length+'/60';
     get('home-hidden-stars').textContent='★ '+done.reduce((sum,d)=>sum+Math.floor(Number(d.stars)),0);
   }
   if(mines){

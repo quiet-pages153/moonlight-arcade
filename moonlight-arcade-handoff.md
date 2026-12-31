@@ -386,3 +386,11 @@ GitHub: https://github.com/quiet-pages153/moonlight-arcade · 주소: https://qu
 - 한 파일판에는 영상도 들어간다(data: → Blob으로 바꿔 재생). 홈 그림 도구 `review/home/theater_icon.py`.
 - 시험: `py -3 review/theater/play.py 사진폴더 [A|B|C]` (영상 때문에 진짜 크롬 필요).
 - 숨은그림찾기를 바꾸는 기준은 `review/hidden/새기준.md`.
+
+### 1.90 (2026-12-31 올림) 숨은그림찾기 새 방식, 폰 뒤로가기
+- 사용자: 너무 쉽다, 그림 위에 얹어 놓은 것 같다. 원본 그림은 그대로 살리고, 연필 선이 아니라 색이 꽉 찬 도트로 숨긴다. 잘 보이는 것과 어려운 것을 섞는다. 수첩은 글씨가 아니라 그림으로.
+- 옛 '쉬움' 방식은 **유아용(baby)**. 쉬움·보통·어려움은 `js/hidden-things.js`(물건 67가지, 그림마다 12자리, 같은 물건은 15판에서 3번까지·3판 이상 띄움). 섞는 비율은 `TIERS.mix`.
+- 만드는 곳 `review/hidden/blend/`: `things.py` 도트, `colors.py` 제 색, `place.py` 자리(손으로 고치는 곳은 `P`), `check.py` 겹침 점검. `hidden-things.js`는 손으로 고치지 않기.
+- 기록: 저장 키 그대로, `ver:2`. 1.89까지의 쉬움 기록은 유아용으로 옮긴다. 모두 60.
+- 그림을 손으로 밀 때 가장자리 60px 더 밀린다(단추 밑 물건 보기).
+- `js/moon-back.js`: 폰 뒤로가기를 한 단계씩(창 닫기 → 일시정지 → 홈 → 안내 뒤 한 번 더 누르면 나가기). 새 게임은 Esc로 멈추고 '오락실로' 단추를 두면 저절로 된다. 시험 `review/back/play.py 사진폴더 [A~E]`.
